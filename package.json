@@ -1,0 +1,11 @@
+{
+  "name": "mugendai",
+  "version": "0.1.0",
+  "description": "Minimal environment probe for DeepSeek Harness setups (no plugin required).",
+  "type": "module",
+  "bin": { "mugendai": "bin/mugendai.mjs" },
+  "files": ["bin", "lib", "README.md", "AGENTS.md"],
+  "engines": { "node": ">=22" },
+  "license": "MIT",
+  "private": true
+}

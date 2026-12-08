@@ -1,0 +1,27 @@
+{
+  "schema": "mugendai.manifest/1",
+  "name": "mugendai",
+  "version": "0.1.0",
+  "contract": "mugendai.contract/1",
+  "modules": [
+    {
+      "id": "doctor",
+      "entry": "lib/doctor.mjs",
+      "cli": "bin/mugendai.mjs",
+      "description": "只读环境探针：输出 DSH 配置指纹与 P0-P3 检查项，不写 profile、不联网",
+      "capabilities": { "read": ["~/.dsh"], "write": ["~/.mugendai"], "exec": [], "net": [] },
+      "files": ["lib/doctor.mjs", "bin/mugendai.mjs"],
+      "evidenceLevel": "L2",
+      "checks": ["node --check lib/doctor.mjs", "node bin/mugendai.mjs doctor --json"]
+    },
+    {
+      "id": "contract",
+      "entry": "lib/check.mjs",
+      "description": "清单/锁/能力策略校验，确保模块边界不被悄悄改写",
+      "capabilities": { "read": ["."], "write": [], "exec": [], "net": [] },
+      "files": ["lib/check.mjs", "lib/manifest.mjs"],
+      "evidenceLevel": "L1",
+      "checks": ["node --check lib/check.mjs"]
+    }
+  ]
+}

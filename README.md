@@ -1,0 +1,41 @@
+# Mugendai
+
+> **Disclaimer.** Mugendai is an independent open-source project. It is not
+> affiliated with, endorsed by, or sponsored by Bushiroad Inc., KADOKAWA, or
+> the BanG Dream! franchise. Related names are trademarks of their owners;
+> references are nominative and for inspiration only.
+
+Mugendai（無限大）是一个可组合的开发流程内核。v0 只有一个东西：**环境探针**。
+它回答一个问题——「这台机器上的 DSH 能不能装、装了会不会坏」。
+
+## 为什么先做探针
+
+不同人的 DSH 装法差别很大：有的只装核心，有的装了几十个插件；有的用 npm 版，
+有的用 file: 指向旧目录的 tarball；有的沙箱可用，有的直接失败。先探再装，比装完再猜便宜。
+
+## 快速开始
+
+```bash
+node bin/mugendai.mjs doctor                    # 人读摘要
+node bin/mugendai.mjs doctor --json             # 机器读
+node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
+node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
+```
+
+退出码：0 通过 / 2 有告警 / 1 有阻断项。
+
+## 它读什么、不读什么
+
+只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。
+不读：.credentials.yaml、任何 key、任何会话正文。
+不写：不写 profile、不装插件、不发网络请求。
+
+## v0 的边界
+
+- 没有插件形态，没有网络上报，没有自动修复；
+- 只做探测与导出，不改任何东西；
+- 反馈是**手动导出**的 JSON，脱敏后由你决定发给谁。
+
+## 命名
+
+产品名 Mugendai，代码标识 mugendai，口头简称 mgd（不进标识）。

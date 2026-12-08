@@ -1,0 +1,12 @@
+{
+  "schema": "mugendai.lock/1",
+  "manifestSchema": "mugendai.manifest/1",
+  "name": "mugendai",
+  "version": "0.1.0",
+  "hashes": {
+    "bin/mugendai.mjs": "a74461caaeb6cddb9a86d75a0fe99b51f9c4755a5e3eb14ea332a3e9424f1933",
+    "lib/check.mjs": "7ae0b7663e5548efbb6065fd934f56ee62294bb94377cd2b7dc0fa7b1a8c6519",
+    "lib/doctor.mjs": "f0a139f88e798df5691760c85ae160264c6232dc7d57f364cc3bd39f8dd7eba1",
+    "lib/manifest.mjs": "557365f845e922aa120786b0b17dfa1234cdd82bf318bc33d37565a7a107f253"
+  }
+}
