@@ -43,6 +43,12 @@ Before sharing a report outside the machine, add `--redact`. It replaces the hom
 | profile .bak files present | profile-backup |
 | DSH home missing | host-home-missing |
 
+## Verification
+
+    node test/pack-install.test.mjs     # the probe also runs from an installed tarball
+    node test/host-edge-cases.test.mjs  # BOM, bad bundle lists, file homes, nested sessions
+    node test/host-consistency.test.mjs # doctor and probe agree on generated hosts
+
 ## Deletion test
 
 The methodology survives deleting this directory. The adapter test skips when adapters/dsh is absent; the methodology test copies methodology to a temporary directory with no adapters and still passes.

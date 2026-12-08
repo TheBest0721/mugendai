@@ -22,7 +22,7 @@ node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 ```
 
-退出码：0 通过 / 2 有告警 / 1 有阻断项。
+退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；用法错误 64，清单读不了 70。
 
 ## 安装与自检
 
@@ -30,8 +30,8 @@ node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/�
 
 ```bash
 npm pack
-npm install --prefix /tmp/mgd ./mugendai-*.tgz
-node /tmp/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
+npm install --prefix <tmp>/mgd ./mugendai-*.tgz
+node <tmp>/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
 ```
 
 ## 它读什么、不读什么
