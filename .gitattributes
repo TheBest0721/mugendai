@@ -1,0 +1,6 @@
+# Byte-stable checkouts: mugendai.lock.json hashes file bytes, so the working tree
+# must not be rewritten per platform (core.autocrlf=true alone breaks a fresh clone).
+* text=auto eol=lf
+
+# Binary fixtures must survive both normalization and the *.tgz ignore rule.
+*.tgz binary

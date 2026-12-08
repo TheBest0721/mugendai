@@ -23,6 +23,12 @@ This adapter maps the DSH host layout to the host-agnostic methodology. It does 
 
 Without --home it uses DSH_HOME, then the user home .dsh. The output is a mugendai.conflict-report/1 document.
 
+The same file ships inside the published tarball, and it runs unchanged from an installed copy:
+
+    node node_modules/mugendai/adapters/dsh/probe.mjs --home <DSH_HOME>
+
+The report records its own provenance: `detection.command` is the invocation above with the home as given, and `subject.version` is read from package.json, so both stay honest when the package version moves.
+
 ## Conflict mapping
 
 | DSH observation | Conflict id |

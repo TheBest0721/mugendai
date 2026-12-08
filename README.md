@@ -24,6 +24,16 @@ node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/�
 
 退出码：0 通过 / 2 有告警 / 1 有阻断项。
 
+## 安装与自检
+
+发布用的 tarball 是自包含的：`npm pack` 出的 tgz 装进空目录后能独立跑 `doctor`、`check` 和适配层 `probe`。这条由 `test/pack-install.test.mjs` 守护。
+
+```bash
+npm pack
+npm install --prefix /tmp/mgd ./mugendai-*.tgz
+node /tmp/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
+```
+
 ## 它读什么、不读什么
 
 只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。

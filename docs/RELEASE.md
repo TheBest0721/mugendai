@@ -20,7 +20,23 @@ This is the only supported release path. It assumes a local Windows checkout and
 8. Tag: git tag -a vX.Y.Z -m "mugendai vX.Y.Z"
 9. Push: git push origin main; git push origin vX.Y.Z
 10. Create a GitHub Release for the tag. Use Conventional Commits for the notes.
-11. Verify the artifact in a temp directory: npm pack, then install the tarball into an empty DSH_HOME, run doctor and check.
+11. Verify the artifact in a temp directory (the tarball is self-contained; test/pack-install.test.mjs guards this):
+
+        npm pack
+        npm install --prefix <tmp>/app ./mugendai-<version>.tgz --no-audit --no-fund
+        node <tmp>/app/node_modules/mugendai/bin/mugendai.mjs version
+        # prints <version>; anything else means the package is broken
+
+        DSH_HOME=<tmp>/empty node <tmp>/app/node_modules/mugendai/bin/mugendai.mjs doctor --json
+        # exit 2 on an empty home: warnings only, zero P0. exit 1 means a real blocker
+
+        node <tmp>/app/node_modules/mugendai/bin/mugendai.mjs check --json
+        # exit 0 and "issues": [] — installed files still match the packed lock
+
+        node <tmp>/app/node_modules/mugendai/adapters/dsh/probe.mjs --home <dsh-home>
+        # a mugendai.conflict-report/1 document; read-only
+
+    Keep USERPROFILE/HOME pointed at a temp directory while running doctor: its state-dir check writes ~/.mugendai.
 
 ## Rollback
 

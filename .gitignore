@@ -2,6 +2,8 @@ node_modules/
 .mugendai/
 *.log
 *.tgz
+# The methodology's archive fixture is a deliberate .tgz: keep it in the repo.
+!methodology/fixtures/toy-host/archive/old.tgz
 _analysis/
 Thumbs.db
 .DS_Store
