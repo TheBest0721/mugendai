@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkProject } from '../lib/check.mjs';
+import { mkdtemp, writeFile, mkdir, rm } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+
+const BASE = {
+  id: 'demo',
+  entry: 'lib/a.mjs',
+  files: ['lib/a.mjs'],
+  evidenceLevel: 'L1',
+  checks: ['node --check lib/a.mjs'],
+  capabilities: { read: ['.'], write: [], exec: [], net: [] },
+};
+const manifest = (mod) => ({
+  schema: 'mugendai.manifest/1',
+  name: 'demo',
+  version: '0.0.1',
+  contract: 'mugendai.contract/1',
+  modules: [mod],
+});
+
+async function fixture() {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'mgd-contract-'));
+  await mkdir(path.join(root, 'lib'), { recursive: true });
+  await writeFile(path.join(root, 'lib/a.mjs'), 'export const a = 1;\n');
+  return root;
+}
+
+async function run(mod, lock = null) {
+  const root = await fixture();
+  try {
+    return await checkProject({ root, manifest: manifest(mod), lock });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test('baseline: valid manifest passes', async () => {
+  const r = await run(BASE);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.issues, []);
+});
+
+test('rejects write into ~/.dsh', async () => {
+  const r = await run({ ...BASE, capabilities: { read: ['.'], write: ['~/.dsh/x'], exec: [], net: [] } });
+  assert.ok(r.issues.some((i) => i.code === 'capability' && i.level === 'P0'));
+});
+
+test('rejects path escape', async () => {
+  const r = await run({ ...BASE, entry: '../evil.mjs' });
+  assert.ok(r.issues.some((i) => i.code === 'manifest' && i.level === 'P0'));
+});
+
+test('reports missing files', async () => {
+  const r = await run({ ...BASE, files: ['lib/a.mjs', 'lib/missing.mjs'] });
+  assert.ok(r.issues.some((i) => i.code === 'missing-file' && i.level === 'P0'));
+});
+
+test('detects a hash mismatch', async () => {
+  const root = await fixture();
+  try {
+    const r = await checkProject({
+      root,
+      manifest: manifest(BASE),
+      lock: { schema: 'mugendai.lock/1', hashes: { 'lib/a.mjs': 'deadbeef' } },
+    });
+    assert.ok(r.issues.some((i) => i.code === 'hash-mismatch' && i.level === 'P0'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('reports a stale lock entry', async () => {
+  const root = await fixture();
+  try {
+    const good = await checkProject({ root, manifest: manifest(BASE) });
+    const r = await checkProject({
+      root,
+      manifest: manifest(BASE),
+      lock: {
+        schema: 'mugendai.lock/1',
+        hashes: { 'lib/a.mjs': good.hashes['lib/a.mjs'], 'lib/old.mjs': 'x' },
+      },
+    });
+    assert.ok(r.issues.some((i) => i.code === 'lock-stale' && i.level === 'P1'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
