@@ -17,7 +17,11 @@ const COMSPEC = process.env.ComSpec || 'C:\\Windows\\System32\\cmd.exe';
 
 function shell(cmdline, cwd, env = process.env) {
   if (isWin) {
-    return execFileSync(COMSPEC, ['/d', '/s', '/c', cmdline], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+    // windowsVerbatimArguments keeps Node from re-quoting the command line, which
+    // breaks as soon as the repository lives under a path with spaces or CJK.
+    return execFileSync(COMSPEC, ['/d', '/s', '/c', cmdline], {
+      cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, windowsVerbatimArguments: true,
+    });
   }
   return execFileSync('/bin/sh', ['-c', cmdline], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
 }
@@ -47,7 +51,7 @@ test('published tarball is self-contained', async (t) => {
   try {
     let packJson;
     try {
-      const out = shell('npm pack --json ' + ROOT, tmp, env);
+      const out = shell('npm pack --json --pack-destination "' + tmp + '"', ROOT, env);
       packJson = JSON.parse(out)[0];
     } catch (e) {
       const err = String((e && (e.stderr || e.message)) || '');
@@ -64,7 +68,7 @@ test('published tarball is self-contained', async (t) => {
     const tgz = path.join(tmp, packJson.filename);
     const app = path.join(tmp, 'app');
     try {
-      shell('npm install --prefix app ' + packJson.filename + ' --no-audit --no-fund --loglevel=error', tmp, env);
+      shell('npm install --prefix app "' + tgz + '" --no-audit --no-fund --loglevel=error', tmp, env);
     } catch (e) {
       throw new Error('npm install of the tarball failed: ' + String((e && (e.stderr || e.message)) || '').slice(0, 500));
     }
