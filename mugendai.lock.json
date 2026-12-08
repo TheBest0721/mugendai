@@ -6,7 +6,7 @@
   "hashes": {
     "bin/mugendai.mjs": "8d26d9038ad218224f3c0cd473bdacab90193fcfbaaf4c204e402bd2500e5983",
     "lib/check.mjs": "761220bc2449299957db428518f97637886f14f1016ebe75e2bba43ffb2af1db",
-    "lib/doctor.mjs": "0817f565aaae37a06492d3a557f425d39bdeaa5dd62da1504465da327caaf68f",
+    "lib/doctor.mjs": "1888e2b925cafdd77253fa38f78b89d4f98e75a7b9a9cd0a68f82b5701458aef",
     "lib/manifest.mjs": "695cb1eadda383fde1df6fb5058460055b301a49d9299250af9598b20860aefc",
     "methodology/METHODOLOGY.md": "2f0035cc502bac1c18415649dcd6815403ee0e627c60d0905564c18b84a9249e",
     "methodology/PORTING.md": "731a54034813ea4ecfbd25c780533db41e845f1793ad2bddd252897e15ee6a79",
