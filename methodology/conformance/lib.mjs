@@ -5,6 +5,10 @@ import crypto from 'node:crypto';
 const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 const nowIso = () => new Date().toISOString();
 
+// The methodology is versioned independently of the product that ships it, so the
+// conformance report names the methodology version instead of a stale product one.
+export const METHODOLOGY_VERSION = 'mugendai.methodology/1';
+
 const stripBom = (text) => (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
 
 async function readJson(file) {
@@ -35,7 +39,7 @@ function conflictBase(command, sampledAt, hashSeed) {
 
 export async function detectConflicts(root, opts = {}) {
   const sampledAt = opts.sampledAt || nowIso();
-  const version = opts.version || '0.3.0';
+  const version = opts.version || METHODOLOGY_VERSION;
   const command = 'node methodology/conformance/run.mjs --root ' + path.relative(process.cwd(), root);
   const host = (await readJson(path.join(root, 'host.json'))) || {};
   const evidence = [];

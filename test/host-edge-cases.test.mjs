@@ -38,8 +38,8 @@ async function runDoctor(home, env = {}) {
   }
 }
 
-async function runProbe(home) {
-  const { stdout } = await execFileAsync(process.execPath, [PROBE, '--home', home], { windowsHide: true });
+async function runProbe(home, extra = []) {
+  const { stdout } = await execFileAsync(process.execPath, [PROBE, '--home', home, ...extra], { windowsHide: true });
   return JSON.parse(stdout);
 }
 
@@ -117,6 +117,25 @@ test('sessions nested deeper than three directories are still counted', async ()
     assert.equal(doc.json.dsh.sessions.byExt['.jsonl.zstd'], 1, 'doctor and probe must agree on nested sessions');
     const report = await runProbe(home);
     assert.ok(report.conflicts.some((c) => c.id === 'session-compressed'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('probe --redact keeps the home path out of an exported report', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    const plain = await runProbe(home);
+    assert.ok(plain.conflicts[0].detection.command.includes(home), 'the plain report is reproducible');
+
+    const redacted = await runProbe(home, ['--redact']);
+    assert.ok(!JSON.stringify(redacted).includes(home), 'a redacted report must not carry the home path');
+    for (const conflict of redacted.conflicts) {
+      assert.equal(conflict.detection.command, 'node adapters/dsh/probe.mjs --home <DSH_HOME>');
+    }
   } finally {
     await rm(home, { recursive: true, force: true });
   }

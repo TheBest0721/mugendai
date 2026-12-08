@@ -7,7 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const rootIndex = args.indexOf('--root');
 const root = rootIndex >= 0 ? path.resolve(args[rootIndex + 1]) : path.resolve(here, '..', 'fixtures', 'toy-host');
-const report = await detectConflicts(root, { sampledAt: '2026-12-09T00:00:00.000Z', version: '0.3.0' });
+const report = await detectConflicts(root, { sampledAt: '2026-12-09T00:00:00.000Z' });
 const errors = validateReport(report);
 if (errors.length) {
   console.error(JSON.stringify({ ok: false, errors }, null, 2));

@@ -6,14 +6,15 @@ import { mkdtemp, cp, rm, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { detectConflicts, validateReport } from '../methodology/conformance/lib.mjs';
+import { detectConflicts, validateReport, METHODOLOGY_VERSION } from '../methodology/conformance/lib.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = path.join(ROOT, 'methodology', 'fixtures', 'toy-host');
 
 test('toy host produces the expected conflict set', async () => {
-  const report = await detectConflicts(FIXTURE, { sampledAt: '2026-12-09T00:00:00.000Z', version: '0.3.0' });
+  const report = await detectConflicts(FIXTURE, { sampledAt: '2026-12-09T00:00:00.000Z' });
+  assert.equal(report.subject.version, METHODOLOGY_VERSION, 'the conformance report names the methodology version');
   const ids = new Set(report.conflicts.map((c) => c.id));
   for (const id of ['host-version-unknown', 'bundle-duplicate', 'file-dep-missing', 'file-dep-archive']) {
     assert.ok(ids.has(id), 'missing ' + id);

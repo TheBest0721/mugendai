@@ -45,7 +45,9 @@ A deployment can fail in ways the installer never sees: a path that only exists 
 
 ## 5. Evidence object
 
-The wire format is spec/conflict-report.schema.json. Every conflict requires:
+The wire format is spec/conflict-report.schema.json. `subject.version` identifies the artifact that produced the report: the methodology version (`mugendai.methodology/1`) for a conformance run, the product version for a host adapter probe.
+
+Every conflict requires:
 
 - detection: command, exit, stdoutSha256, sampledAt, repeatable.
 - owner: host, user, or third-party, with a reference.

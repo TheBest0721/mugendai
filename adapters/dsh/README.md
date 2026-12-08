@@ -29,6 +29,8 @@ The same file ships inside the published tarball, and it runs unchanged from an 
 
 The report records its own provenance: `detection.command` is the invocation above with the home as given, and `subject.version` is read from package.json, so both stay honest when the package version moves.
 
+Before sharing a report outside the machine, add `--redact`. It replaces the home in `detection.command` with `<DSH_HOME>`, because an exported report must not carry an absolute path.
+
 ## Conflict mapping
 
 | DSH observation | Conflict id |
