@@ -5,7 +5,7 @@
   "version": "0.4.1",
   "hashes": {
     "bin/mugendai.mjs": "8d26d9038ad218224f3c0cd473bdacab90193fcfbaaf4c204e402bd2500e5983",
-    "lib/check.mjs": "761220bc2449299957db428518f97637886f14f1016ebe75e2bba43ffb2af1db",
+    "lib/check.mjs": "038512f23dcb40ed5919b13a56caec26d8238dc8283213f2dee20c15b8d56ee1",
     "lib/doctor.mjs": "e604d6f4cbe54b56be6e78fca230e0da7e4d4a0981a975c04d62e587c168042b",
     "lib/manifest.mjs": "695cb1eadda383fde1df6fb5058460055b301a49d9299250af9598b20860aefc",
     "methodology/METHODOLOGY.md": "2f0035cc502bac1c18415649dcd6815403ee0e627c60d0905564c18b84a9249e",

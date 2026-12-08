@@ -48,6 +48,16 @@ test('rejects write into ~/.dsh', async () => {
   assert.ok(r.issues.some((i) => i.code === 'capability' && i.level === 'P0'));
 });
 
+test('rejects a Windows-style write into ~/.dsh', async () => {
+  const r = await run({ ...BASE, capabilities: { read: ['.'], write: ['~\\.dsh\\plugin'], exec: [], net: [] } });
+  assert.ok(r.issues.some((i) => i.code === 'capability' && i.level === 'P0'), 'backslash specs must not bypass the write policy');
+});
+
+test('rejects a Windows absolute read path', async () => {
+  const r = await run({ ...BASE, capabilities: { read: ['C:\\data'], write: [], exec: [], net: [] } });
+  assert.ok(r.issues.some((i) => i.code === 'capability' && i.level === 'P1'), 'drive-letter read paths are absolute');
+});
+
 test('rejects path escape', async () => {
   const r = await run({ ...BASE, entry: '../evil.mjs' });
   assert.ok(r.issues.some((i) => i.code === 'manifest' && i.level === 'P0'));
