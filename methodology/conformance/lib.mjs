@@ -5,8 +5,10 @@ import crypto from 'node:crypto';
 const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 const nowIso = () => new Date().toISOString();
 
+const stripBom = (text) => (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+
 async function readJson(file) {
-  try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; }
+  try { return JSON.parse(stripBom(await readFile(file, 'utf8'))); } catch { return null; }
 }
 
 async function listDirs(dir) {

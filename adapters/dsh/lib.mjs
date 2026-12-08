@@ -9,8 +9,11 @@ const nowIso = () => new Date().toISOString();
 // One source of truth for the version: the package that ships this adapter.
 const PACKAGE_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
+// A BOM is invisible in most editors but fatal to JSON.parse; treat it as noise.
+const stripBom = (text) => (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+
 async function readJson(file) {
-  try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; }
+  try { return JSON.parse(stripBom(await readFile(file, 'utf8'))); } catch { return null; }
 }
 
 async function listDirs(dir) {
@@ -22,6 +25,10 @@ async function listDirs(dir) {
 
 async function fileExists(file) {
   try { await stat(file); return true; } catch { return false; }
+}
+
+async function isDirectory(dir) {
+  try { return (await stat(dir)).isDirectory(); } catch { return false; }
 }
 
 async function walkFiles(dir, out = []) {
@@ -67,7 +74,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   const hostEvidence = evidenceFor('E-host', 'host', JSON.stringify({ home }), sampledAt);
   evidence.push(hostEvidence);
 
-  if (!(await fileExists(home))) {
+  if (!(await isDirectory(home))) {
     conflicts.push(conflict(
       'host-home-missing', 'state', 'DSH home does not exist', { kind: 'host', ref: 'DSH_HOME' }, 'blocker',
       { claim: 'Reports a missing host home without creating it', status: 'verified', evidenceRef: hostEvidence.id },
@@ -100,12 +107,17 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     evidence.push(ev);
 
     if (!hostVersion) {
-      const dshPkg = await readJson(path.join(profileDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'));
-      if (dshPkg && typeof dshPkg.version === 'string') hostVersion = dshPkg.version;
+      // Match the kernel: the host may be packaged as dsh or as dsh-app-boot.
+      for (const name of ['dsh', 'dsh-app-boot']) {
+        const hostPkg = await readJson(path.join(profileDir, 'node_modules', '@deepseek-ai', name, 'package.json'));
+        if (hostPkg && typeof hostPkg.version === 'string') { hostVersion = hostPkg.version; break; }
+      }
     }
 
     const seenBundles = new Set();
-    for (const bundle of (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || []) {
+    // A malformed bundles value must not be iterated as a string of characters.
+    const bundleValue = pkg.dsh && pkg.dsh.profile ? pkg.dsh.profile.bundles : null;
+    for (const bundle of (Array.isArray(bundleValue) ? bundleValue : [])) {
       if (seenBundles.has(bundle)) {
         conflicts.push(conflict(
           'bundle-duplicate', 'namespace', 'A bundle name appears more than once in one profile',
