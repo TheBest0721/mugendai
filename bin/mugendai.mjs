@@ -36,12 +36,15 @@ function human(r) {
 }
 
 async function runCheck() {
-  const file = opt('manifest') || path.join(ROOT, 'mugendai.json');
+  const file = path.resolve(opt('manifest') || path.join(ROOT, 'mugendai.json'));
   const manifest = await loadJson(file);
   if (!manifest) throw new Error('manifest not found or not JSON: ' + file);
-  const lockPath = path.join(ROOT, 'mugendai.lock.json');
+  // A manifest brings its own project: hashes and the lock resolve next to it,
+  // not next to the installed CLI.
+  const root = path.dirname(file);
+  const lockPath = path.join(root, 'mugendai.lock.json');
   const lock = flag('update-lock') ? null : await loadJson(lockPath);
-  const r = await checkProject({ root: ROOT, manifest, lock });
+  const r = await checkProject({ root, manifest, lock });
   if (flag('update-lock')) {
     await writeFile(lockPath, JSON.stringify(makeLock(manifest, r.hashes), null, 2) + '\n', 'utf8');
   }

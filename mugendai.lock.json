@@ -4,8 +4,8 @@
   "name": "mugendai",
   "version": "0.4.1",
   "hashes": {
-    "bin/mugendai.mjs": "d5faaac35d7c7021866e04e3a4c38d373652525379294685a51c9173510cb7b4",
-    "lib/check.mjs": "7ae0b7663e5548efbb6065fd934f56ee62294bb94377cd2b7dc0fa7b1a8c6519",
+    "bin/mugendai.mjs": "8d26d9038ad218224f3c0cd473bdacab90193fcfbaaf4c204e402bd2500e5983",
+    "lib/check.mjs": "761220bc2449299957db428518f97637886f14f1016ebe75e2bba43ffb2af1db",
     "lib/doctor.mjs": "0817f565aaae37a06492d3a557f425d39bdeaa5dd62da1504465da327caaf68f",
     "lib/manifest.mjs": "695cb1eadda383fde1df6fb5058460055b301a49d9299250af9598b20860aefc",
     "methodology/METHODOLOGY.md": "2f0035cc502bac1c18415649dcd6815403ee0e627c60d0905564c18b84a9249e",

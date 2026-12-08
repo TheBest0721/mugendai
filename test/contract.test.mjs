@@ -72,6 +72,23 @@ test('detects a hash mismatch', async () => {
   }
 });
 
+test('reports a lock written for another version', async () => {
+  const root = await fixture();
+  try {
+    const good = await checkProject({ root, manifest: manifest(BASE) });
+    const r = await checkProject({
+      root,
+      manifest: { ...manifest(BASE), version: '9.9.9' },
+      lock: { schema: 'mugendai.lock/1', version: '0.0.1', hashes: { 'lib/a.mjs': good.hashes['lib/a.mjs'] } },
+    });
+    const issue = r.issues.find((i) => i.code === 'lock-version');
+    assert.ok(issue, 'lock version drift must be visible');
+    assert.equal(issue.level, 'P1');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('reports a stale lock entry', async () => {
   const root = await fixture();
   try {
