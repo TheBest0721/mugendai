@@ -59,8 +59,6 @@ export async function detectConflicts(root, opts = {}) {
   }
 
   const profiles = await listDirs(path.join(root, 'profiles'));
-  const bundleMap = new Map();
-  const profileEvidence = new Map();
 
   for (const profile of profiles) {
     const rel = 'profiles/' + profile + '/package.json';
@@ -68,11 +66,26 @@ export async function detectConflicts(root, opts = {}) {
     if (!pkg) continue;
     const ev = evidenceFor('E-' + profile, rel, JSON.stringify(pkg), sampledAt);
     evidence.push(ev);
-    profileEvidence.set(profile, ev);
 
+    const seenBundles = new Set();
     for (const bundle of (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || []) {
-      if (!bundleMap.has(bundle)) bundleMap.set(bundle, []);
-      bundleMap.get(bundle).push(profile);
+      if (seenBundles.has(bundle)) {
+        const base = conflictBase(command, sampledAt, 'bundle-duplicate:' + profile + ':' + bundle);
+        conflicts.push({
+          ...base,
+          id: 'bundle-duplicate',
+          domain: 'namespace',
+          summary: 'A bundle name appears more than once in one profile',
+          owner: { kind: 'host', ref: profile },
+          severity: 'warn',
+          mugendaiCapability: { claim: 'Lists bundle names per profile and reports duplicates within it', status: 'verified', evidenceRef: ev.id },
+          advantage: { text: 'A duplicate entry is visible before install', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
+          notClaimed: ['Does not decide which entry should win'],
+          unknowns: ['Whether the duplicate is intentional'],
+          decision: { forModel: 'Report the duplicate and the profile; do not pick a winner.', forUser: 'Remove the duplicate entry or confirm it.' },
+        });
+      }
+      seenBundles.add(bundle);
     }
 
     for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {
@@ -116,25 +129,6 @@ export async function detectConflicts(root, opts = {}) {
     }
   }
 
-  for (const [bundle, owners] of bundleMap) {
-    if (owners.length < 2) continue;
-    const ev = profileEvidence.get(owners[0]);
-    if (!ev) continue;
-    const base = conflictBase(command, sampledAt, 'bundle-duplicate:' + bundle);
-    conflicts.push({
-      ...base,
-      id: 'bundle-duplicate',
-      domain: 'namespace',
-      summary: 'A bundle name is used by more than one profile',
-      owner: { kind: 'host', ref: owners.join(',') },
-      severity: 'warn',
-      mugendaiCapability: { claim: 'Lists bundle names per profile and reports duplicates', status: 'verified', evidenceRef: ev.id },
-      advantage: { text: 'A name collision is visible before install', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
-      notClaimed: ['Does not decide which profile should win'],
-      unknowns: ['Whether the duplicate is intentional'],
-      decision: { forModel: 'Report the bundle and its owners; do not pick a winner.', forUser: 'Rename one bundle or confirm the overlap.' },
-    });
-  }
 
   return {
     schema: 'mugendai.conflict-report/1',

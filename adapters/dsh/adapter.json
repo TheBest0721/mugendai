@@ -1,0 +1,48 @@
+{
+  "schema": "mugendai.adapter/1",
+  "id": "dsh",
+  "match": {
+    "layoutSignature": "profiles/*/package.json"
+  },
+  "probes": [
+    {
+      "id": "profiles",
+      "kind": "dirs",
+      "path": "profiles"
+    },
+    {
+      "id": "bundles",
+      "kind": "json",
+      "path": "profiles/*/package.json",
+      "select": "dsh.profile.bundles"
+    },
+    {
+      "id": "file-deps",
+      "kind": "json",
+      "path": "profiles/*/package.json",
+      "select": "dependencies"
+    },
+    {
+      "id": "host-version",
+      "kind": "json",
+      "path": "profiles/*/node_modules/@deepseek-ai/dsh/package.json",
+      "select": "version"
+    },
+    {
+      "id": "sessions",
+      "kind": "files",
+      "path": "sessions",
+      "match": "*.jsonl.zstd"
+    },
+    {
+      "id": "profile-backups",
+      "kind": "files",
+      "path": "profiles",
+      "match": "*.bak*"
+    }
+  ],
+  "capabilities": [
+    "read"
+  ],
+  "evidenceLevel": "L1"
+}

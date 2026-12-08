@@ -1,0 +1,210 @@
+import { readFile, readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+
+const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+const nowIso = () => new Date().toISOString();
+
+async function readJson(file) {
+  try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; }
+}
+
+async function listDirs(dir) {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    return entries.filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch { return []; }
+}
+
+async function fileExists(file) {
+  try { await stat(file); return true; } catch { return false; }
+}
+
+async function walkFiles(dir, out = []) {
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return out; }
+  for (const entry of entries) {
+    const next = path.join(dir, entry.name);
+    if (entry.isDirectory()) await walkFiles(next, out);
+    else out.push(next);
+  }
+  return out;
+}
+
+function evidenceFor(id, ref, content, sampledAt) {
+  return { id, kind: 'file-hash', ref, sha256: sha(content), capturedAt: sampledAt };
+}
+
+function base(command, sampledAt, seed) {
+  return {
+    detection: { command, exit: 0, stdoutSha256: sha(seed), sampledAt, repeatable: true },
+    reversible: { action: 'none', backupRef: null, rollbackCmd: null, blastRadius: 'read-only' },
+  };
+}
+
+function conflict(id, domain, summary, owner, severity, capability, advantage, notClaimed, unknowns, decision, command, sampledAt, seed) {
+  return {
+    ...base(command, sampledAt, seed),
+    id, domain, summary, owner, severity,
+    mugendaiCapability: capability,
+    advantage,
+    notClaimed,
+    unknowns,
+    decision,
+  };
+}
+
+export async function detectDshConflicts(home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), opts = {}) {
+  const sampledAt = opts.sampledAt || nowIso();
+  const version = opts.version || '0.4.0';
+  const command = 'node adapters/dsh/probe.mjs --home ' + path.relative(process.cwd(), home);
+  const evidence = [];
+  const conflicts = [];
+  const hostEvidence = evidenceFor('E-host', 'host', JSON.stringify({ home }), sampledAt);
+  evidence.push(hostEvidence);
+
+  if (!(await fileExists(home))) {
+    conflicts.push(conflict(
+      'host-home-missing', 'state', 'DSH home does not exist', { kind: 'host', ref: 'DSH_HOME' }, 'blocker',
+      { claim: 'Reports a missing host home without creating it', status: 'verified', evidenceRef: hostEvidence.id },
+      { text: 'A missing home is visible before any install attempt', scope: 'read-only probe', evidenceRef: hostEvidence.id, comparable: false },
+      ['Does not create or repair the home'],
+      ['Whether DSH_HOME is configured correctly'],
+      { forModel: 'Report the missing home and the env var; do not create it.', forUser: 'Check DSH_HOME or install DSH first.' },
+      command, sampledAt, 'host-home-missing'
+    ));
+    return {
+      schema: 'mugendai.conflict-report/1',
+      generatedAt: sampledAt,
+      subject: { name: 'mugendai', version, contract: 'mugendai.contract/1' },
+      host: { version: 'unknown', source: 'profiles/*/node_modules/@deepseek-ai/dsh/package.json' },
+      conflicts,
+      evidence,
+    };
+  }
+
+  const profilesDir = path.join(home, 'profiles');
+  const profiles = await listDirs(profilesDir);
+  let hostVersion = null;
+
+  for (const profile of profiles) {
+    const profileDir = path.join(profilesDir, profile);
+    const rel = 'profiles/' + profile + '/package.json';
+    const pkg = await readJson(path.join(profileDir, 'package.json'));
+    if (!pkg) continue;
+    const ev = evidenceFor('E-' + profile, rel, JSON.stringify(pkg), sampledAt);
+    evidence.push(ev);
+
+    if (!hostVersion) {
+      const dshPkg = await readJson(path.join(profileDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'));
+      if (dshPkg && typeof dshPkg.version === 'string') hostVersion = dshPkg.version;
+    }
+
+    const seenBundles = new Set();
+    for (const bundle of (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || []) {
+      if (seenBundles.has(bundle)) {
+        conflicts.push(conflict(
+          'bundle-duplicate', 'namespace', 'A bundle name appears more than once in one profile',
+          { kind: 'host', ref: profile }, 'warn',
+          { claim: 'Lists bundle names per profile and reports duplicates within it', status: 'verified', evidenceRef: ev.id },
+          { text: 'A duplicate entry is visible before install', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+          ['Does not decide which entry should win'],
+          ['Whether the duplicate is intentional'],
+          { forModel: 'Report the duplicate and the profile; do not pick a winner.', forUser: 'Remove the duplicate entry or confirm it.' },
+          command, sampledAt, 'bundle-duplicate:' + profile + ':' + bundle
+        ));
+      }
+      seenBundles.add(bundle);
+    }
+
+    for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {
+      if (typeof spec !== 'string' || !/^(file|link):/.test(spec)) continue;
+      const raw = spec.replace(/^(file|link):/, '');
+      const resolved = path.isAbsolute(raw) ? raw : path.resolve(profileDir, raw);
+      if (!(await fileExists(resolved))) {
+        conflicts.push(conflict(
+          'file-dep-missing', 'dependency', 'A file: dependency does not resolve',
+          { kind: 'user', ref: profile }, 'warn',
+          { claim: 'Resolves file: and link: specs without writing the host', status: 'verified', evidenceRef: ev.id },
+          { text: 'The missing target is visible before install', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+          ['Does not repair the dependency'],
+          ['Whether the dependency is still needed'],
+          { forModel: 'Report the unresolved spec and the profile.', forUser: 'Fix the path or remove the dependency.' },
+          command, sampledAt, 'file-dep-missing:' + profile + ':' + dep
+        ));
+      }
+      const parts = path.dirname(path.normalize(raw)).split(path.sep);
+      if (parts.includes('archive') || parts.includes('Gravestone')) {
+        conflicts.push(conflict(
+          'file-dep-archive', 'dependency', 'A file: dependency points into an archive directory',
+          { kind: 'user', ref: profile }, 'warn',
+          { claim: 'Detects archive references in file: specs', status: 'verified', evidenceRef: ev.id },
+          { text: 'An active dependency on an archived object is visible', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+          ['Does not decide whether the archive may be deleted'],
+          ['Whether the archive is still in use'],
+          { forModel: 'Report the archive reference and the profile.', forUser: 'Decide whether to keep or migrate the dependency.' },
+          command, sampledAt, 'file-dep-archive:' + profile + ':' + dep
+        ));
+      }
+    }
+
+    let entries = [];
+    try { entries = await readdir(profileDir, { withFileTypes: true }); } catch { entries = []; }
+    const backups = entries.filter((e) => e.isFile() && e.name.includes('.bak')).map((e) => e.name);
+    if (backups.length) {
+      const backupEvidence = evidenceFor('E-backup-' + profile, rel, backups.join('\n'), sampledAt);
+      evidence.push(backupEvidence);
+      conflicts.push(conflict(
+        'profile-backup', 'state', 'Profile contains .bak files',
+        { kind: 'host', ref: profile }, 'info',
+        { claim: 'Reports profile backups without deleting them', status: 'verified', evidenceRef: backupEvidence.id },
+        { text: 'Backups are visible before any cleanup', scope: 'read-only probe', evidenceRef: backupEvidence.id, comparable: false },
+        ['Does not delete or rotate backups'],
+        ['Whether a backup is still needed'],
+        { forModel: 'Report the backup count; do not delete.', forUser: 'Keep the newest backup and archive the rest.' },
+        command, sampledAt, 'profile-backup:' + profile
+      ));
+    }
+  }
+
+
+  const sessionFiles = await walkFiles(path.join(home, 'sessions'));
+  const compressed = sessionFiles.filter((file) => file.endsWith('.jsonl.zstd'));
+  if (compressed.length) {
+    const sessionEvidence = evidenceFor('E-sessions', 'sessions', String(compressed.length), sampledAt);
+    evidence.push(sessionEvidence);
+    conflicts.push(conflict(
+      'session-compressed', 'session', 'Session files are zstd-compressed',
+      { kind: 'host', ref: 'sessions' }, 'info',
+      { claim: 'Counts compressed sessions without reading them', status: 'verified', evidenceRef: sessionEvidence.id },
+      { text: 'Compressed sessions are reported, not parsed', scope: 'read-only probe', evidenceRef: sessionEvidence.id, comparable: false },
+      ['Does not decompress or search session bodies'],
+      ['Whether any session is needed for this task'],
+      { forModel: 'Report the count; do not read session bodies.', forUser: 'Use a decompressor if session search is required.' },
+      command, sampledAt, 'session-compressed'
+    ));
+  }
+
+  if (!hostVersion) {
+    conflicts.push(conflict(
+      'host-version-unknown', 'version', 'Host version is not declared in a profile',
+      { kind: 'host', ref: 'profiles/*/node_modules/@deepseek-ai/dsh/package.json' }, 'warn',
+      { claim: 'Reports unknown instead of guessing a version', status: 'verified', evidenceRef: hostEvidence.id },
+      { text: 'Unknown is reported as unknown', scope: 'read-only probe', evidenceRef: hostEvidence.id, comparable: false },
+      ['Does not verify API compatibility'],
+      ['The actual host version'],
+      { forModel: 'Report unknown; do not infer compatibility.', forUser: 'Set MUGENDAI_DSH_VERSION or install the host package in a profile.' },
+      command, sampledAt, 'host-version-unknown'
+    ));
+  }
+
+  return {
+    schema: 'mugendai.conflict-report/1',
+    generatedAt: sampledAt,
+    subject: { name: 'mugendai', version, contract: 'mugendai.contract/1' },
+    host: { version: hostVersion || 'unknown', source: 'profiles/*/node_modules/@deepseek-ai/dsh/package.json' },
+    conflicts,
+    evidence,
+  };
+}

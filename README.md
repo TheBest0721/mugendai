@@ -47,3 +47,7 @@ Code: MIT. Methodology docs: CC BY 4.0. Schemas and fixtures: MIT. See LICENSES.
 ## Methodology
 
 The host-agnostic method, conflict schema, toy-host fixture and conformance runner live in methodology/. Start with methodology/METHODOLOGY.md; porting notes are in methodology/PORTING.md. The methodology does not import the kernel or any adapter.
+
+## DSH adapter
+
+adapters/dsh is an optional read-only probe. It reads profiles, bundles, file: dependencies, sessions and profile backups; it does not install, write a profile or load JavaScript hooks. Run node adapters/dsh/probe.mjs --home <DSH_HOME>. The adapter is disposable: deleting it must not change the methodology conformance result.
