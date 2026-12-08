@@ -39,3 +39,7 @@ node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/�
 ## 命名
 
 产品名 Mugendai，代码标识 mugendai，口头简称 mgd（不进标识）。
+
+## License
+
+Code: MIT. Methodology docs: CC BY 4.0. Schemas and fixtures: MIT. See LICENSES.md for the path mapping and THIRD_PARTY_NOTICES.md for third-party code (none currently).
