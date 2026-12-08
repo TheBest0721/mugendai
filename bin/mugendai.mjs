@@ -5,6 +5,7 @@
 import { doctor, redact } from '../lib/doctor.mjs';
 import { loadJson } from '../lib/manifest.mjs';
 import { checkProject, makeLock } from '../lib/check.mjs';
+import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -16,7 +17,7 @@ const argv = process.argv.slice(2);
 const cmd = argv[0] || 'doctor';
 const flag = (n) => argv.includes('--' + n);
 const opt = (n, d = null) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
-const VERSION = '0.2.0';
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 function human(r) {
   const mark = (c) => (c.ok ? 'OK  ' : (c.level === 'P0' ? 'FAIL' : 'WARN'));
