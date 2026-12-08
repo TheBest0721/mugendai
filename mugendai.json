@@ -1,7 +1,7 @@
 {
   "schema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "contract": "mugendai.contract/1",
   "modules": [
     {
@@ -22,6 +22,28 @@
       "files": ["lib/check.mjs", "lib/manifest.mjs"],
       "evidenceLevel": "L1",
       "checks": ["node --check lib/check.mjs"]
+    },
+    {
+      "id": "methodology",
+      "entry": "methodology/conformance/run.mjs",
+      "description": "Host-agnostic methodology: conflict taxonomy, evidence schema, toy-host conformance",
+      "capabilities": { "read": ["methodology"], "write": [], "exec": [], "net": [] },
+      "files": [
+        "methodology/METHODOLOGY.md",
+        "methodology/PORTING.md",
+        "methodology/spec/conflict-report.schema.json",
+        "methodology/spec/evidence-levels.md",
+        "methodology/conformance/lib.mjs",
+        "methodology/conformance/run.mjs",
+        "methodology/fixtures/toy-host/host.json",
+        "methodology/fixtures/toy-host/README.md",
+        "methodology/fixtures/toy-host/expected.json",
+        "methodology/fixtures/toy-host/profiles/alpha/package.json",
+        "methodology/fixtures/toy-host/profiles/beta/package.json",
+        "methodology/fixtures/toy-host/archive/old.tgz"
+      ],
+      "evidenceLevel": "L1",
+      "checks": ["node methodology/conformance/run.mjs"]
     }
   ]
 }

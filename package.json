@@ -1,10 +1,10 @@
 {
   "name": "mugendai",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Minimal environment probe for DeepSeek Harness setups (no plugin required).",
   "type": "module",
   "bin": { "mugendai": "bin/mugendai.mjs" },
-  "files": ["bin", "lib", "README.md", "AGENTS.md", "LICENSE", "LICENSES.md", "THIRD_PARTY_NOTICES.md"],
+  "files": ["bin", "lib", "methodology", "README.md", "AGENTS.md", "LICENSE", "LICENSES.md", "THIRD_PARTY_NOTICES.md"],
   "scripts": {
     "check": "node bin/mugendai.mjs check",
     "version:check": "node scripts/version-check.mjs",

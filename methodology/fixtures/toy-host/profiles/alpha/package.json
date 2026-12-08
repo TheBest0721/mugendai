@@ -1,0 +1,15 @@
+{
+  "name": "alpha",
+  "dependencies": {
+    "pkg-missing": "file:./missing-pkg",
+    "pkg-archived": "file:../../archive/old.tgz"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "core",
+        "shared"
+      ]
+    }
+  }
+}

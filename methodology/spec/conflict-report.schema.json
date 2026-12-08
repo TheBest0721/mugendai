@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mugendai:conflict-report:1",
+  "title": "Mugendai conflict report",
+  "type": "object",
+  "required": [
+    "schema",
+    "generatedAt",
+    "subject",
+    "host",
+    "conflicts",
+    "evidence"
+  ],
+  "properties": {
+    "schema": {
+      "const": "mugendai.conflict-report/1"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "contract"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "contract": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "host": {
+      "type": "object",
+      "required": [
+        "version",
+        "source"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/conflict"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "conflict": {
+      "type": "object",
+      "required": [
+        "id",
+        "domain",
+        "summary",
+        "detection",
+        "owner",
+        "severity",
+        "mugendaiCapability",
+        "advantage",
+        "notClaimed",
+        "unknowns",
+        "reversible",
+        "decision"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "domain": {
+          "enum": [
+            "namespace",
+            "patch",
+            "dependency",
+            "version",
+            "tool",
+            "skill",
+            "mcp",
+            "config",
+            "state",
+            "prompt",
+            "session",
+            "credentials"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "detection": {
+          "type": "object",
+          "required": [
+            "command",
+            "exit",
+            "stdoutSha256",
+            "sampledAt",
+            "repeatable"
+          ],
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "exit": {
+              "type": "integer"
+            },
+            "stdoutSha256": {
+              "type": "string"
+            },
+            "sampledAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "repeatable": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "owner": {
+          "type": "object",
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "host",
+                "user",
+                "third-party"
+              ]
+            },
+            "ref": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "warn",
+            "info"
+          ]
+        },
+        "mugendaiCapability": {
+          "type": "object",
+          "required": [
+            "claim",
+            "status",
+            "evidenceRef"
+          ],
+          "properties": {
+            "claim": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "verified",
+                "unverified",
+                "not-applicable"
+              ]
+            },
+            "evidenceRef": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "advantage": {
+          "type": "object",
+          "required": [
+            "text",
+            "scope",
+            "evidenceRef",
+            "comparable"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string"
+            },
+            "evidenceRef": {
+              "type": "string"
+            },
+            "comparable": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "notClaimed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknowns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reversible": {
+          "type": "object",
+          "required": [
+            "action",
+            "backupRef",
+            "rollbackCmd",
+            "blastRadius"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "none",
+                "config-only",
+                "restore-file"
+              ]
+            },
+            "backupRef": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rollbackCmd": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "blastRadius": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "decision": {
+          "type": "object",
+          "required": [
+            "forModel",
+            "forUser"
+          ],
+          "properties": {
+            "forModel": {
+              "type": "string"
+            },
+            "forUser": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "ref",
+        "sha256",
+        "capturedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "command-output",
+            "file-hash",
+            "doc",
+            "test"
+          ]
+        },
+        "ref": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

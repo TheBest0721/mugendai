@@ -43,3 +43,7 @@ node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/�
 ## License
 
 Code: MIT. Methodology docs: CC BY 4.0. Schemas and fixtures: MIT. See LICENSES.md for the path mapping and THIRD_PARTY_NOTICES.md for third-party code (none currently).
+
+## Methodology
+
+The host-agnostic method, conflict schema, toy-host fixture and conformance runner live in methodology/. Start with methodology/METHODOLOGY.md; porting notes are in methodology/PORTING.md. The methodology does not import the kernel or any adapter.

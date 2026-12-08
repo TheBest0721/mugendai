@@ -2,11 +2,23 @@
   "schema": "mugendai.lock/1",
   "manifestSchema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "hashes": {
     "bin/mugendai.mjs": "d5faaac35d7c7021866e04e3a4c38d373652525379294685a51c9173510cb7b4",
     "lib/check.mjs": "7ae0b7663e5548efbb6065fd934f56ee62294bb94377cd2b7dc0fa7b1a8c6519",
     "lib/doctor.mjs": "f0a139f88e798df5691760c85ae160264c6232dc7d57f364cc3bd39f8dd7eba1",
-    "lib/manifest.mjs": "557365f845e922aa120786b0b17dfa1234cdd82bf318bc33d37565a7a107f253"
+    "lib/manifest.mjs": "557365f845e922aa120786b0b17dfa1234cdd82bf318bc33d37565a7a107f253",
+    "methodology/METHODOLOGY.md": "2f0035cc502bac1c18415649dcd6815403ee0e627c60d0905564c18b84a9249e",
+    "methodology/PORTING.md": "731a54034813ea4ecfbd25c780533db41e845f1793ad2bddd252897e15ee6a79",
+    "methodology/conformance/lib.mjs": "5759a22c953016e26caad306befa7861357d3252eb9f7e221ccfcec286205aa3",
+    "methodology/conformance/run.mjs": "124e26df8f717731edc66c0136a3edf4aa24b244c099cfa6e10b06e995f09c1e",
+    "methodology/fixtures/toy-host/README.md": "742ae93bb89501aad09ca61504084d85fe904d3c1e96a995a698e855a9068267",
+    "methodology/fixtures/toy-host/archive/old.tgz": "9ee156f0de791a353b07ac3e5b0a2e3352ccaeb9611b3627160411c5b0dcd99d",
+    "methodology/fixtures/toy-host/expected.json": "951e2f5bd724680905014f458c5acf0815f8f2de5b6a4f647b108d7babd29f21",
+    "methodology/fixtures/toy-host/host.json": "1da542b18e530beb15a554b9e0fb4a93630f1ebcf78e3beb59475677224c3709",
+    "methodology/fixtures/toy-host/profiles/alpha/package.json": "1eadc1d6ffa8f2b9376bf1a8e2b8923b83bf6c8f6bb8a6270152aceab8719716",
+    "methodology/fixtures/toy-host/profiles/beta/package.json": "506eaba124d0d1d1c2362ecbd9019e32e339a209e693ccc4348ce8dbd901e717",
+    "methodology/spec/conflict-report.schema.json": "09e22f8d103ca128c9b4ccbe2088d515272a3fc507698cf2b48ed413b9311df5",
+    "methodology/spec/evidence-levels.md": "613a69b326a4250271d8370aeb3a3ebcd17f26840158071047aca157ca63b1e4"
   }
 }

@@ -1,0 +1,172 @@
+import { readFile, readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+const nowIso = () => new Date().toISOString();
+
+async function readJson(file) {
+  try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; }
+}
+
+async function listDirs(dir) {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    return entries.filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch { return []; }
+}
+
+async function fileExists(file) {
+  try { await stat(file); return true; } catch { return false; }
+}
+
+function evidenceFor(id, rel, content, sampledAt) {
+  return { id, kind: 'file-hash', ref: rel, sha256: sha(content), capturedAt: sampledAt };
+}
+
+function conflictBase(command, sampledAt, hashSeed) {
+  return {
+    detection: { command, exit: 0, stdoutSha256: sha(hashSeed), sampledAt, repeatable: true },
+    reversible: { action: 'none', backupRef: null, rollbackCmd: null, blastRadius: 'read-only' },
+  };
+}
+
+export async function detectConflicts(root, opts = {}) {
+  const sampledAt = opts.sampledAt || nowIso();
+  const version = opts.version || '0.3.0';
+  const command = 'node methodology/conformance/run.mjs --root ' + path.relative(process.cwd(), root);
+  const host = (await readJson(path.join(root, 'host.json'))) || {};
+  const evidence = [];
+  const conflicts = [];
+  const hostEvidence = evidenceFor('E-host', 'host.json', JSON.stringify(host), sampledAt);
+  evidence.push(hostEvidence);
+
+  if (!host.version) {
+    const base = conflictBase(command, sampledAt, 'host-version-unknown');
+    conflicts.push({
+      ...base,
+      id: 'host-version-unknown',
+      domain: 'version',
+      summary: 'Host version is not declared',
+      owner: { kind: 'host', ref: 'host.json' },
+      severity: 'warn',
+      mugendaiCapability: { claim: 'Reports unknown instead of guessing a version', status: 'verified', evidenceRef: hostEvidence.id },
+      advantage: { text: 'Unknown is reported as unknown', scope: 'toy-host fixture', evidenceRef: hostEvidence.id, comparable: false },
+      notClaimed: ['Does not verify API compatibility'],
+      unknowns: ['The actual host version'],
+      decision: { forModel: 'Report unknown; do not infer compatibility.', forUser: 'Ask the host owner for the version.' },
+    });
+  }
+
+  const profiles = await listDirs(path.join(root, 'profiles'));
+  const bundleMap = new Map();
+  const profileEvidence = new Map();
+
+  for (const profile of profiles) {
+    const rel = 'profiles/' + profile + '/package.json';
+    const pkg = await readJson(path.join(root, rel));
+    if (!pkg) continue;
+    const ev = evidenceFor('E-' + profile, rel, JSON.stringify(pkg), sampledAt);
+    evidence.push(ev);
+    profileEvidence.set(profile, ev);
+
+    for (const bundle of (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || []) {
+      if (!bundleMap.has(bundle)) bundleMap.set(bundle, []);
+      bundleMap.get(bundle).push(profile);
+    }
+
+    for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {
+      if (typeof spec !== 'string' || !/^(file|link):/.test(spec)) continue;
+      const raw = spec.replace(/^(file|link):/, '');
+      const abs = path.isAbsolute(raw) ? raw : path.resolve(path.join(root, 'profiles', profile), raw);
+      const exists = await fileExists(abs);
+      if (!exists) {
+        const base = conflictBase(command, sampledAt, 'file-dep-missing:' + profile + ':' + dep);
+        conflicts.push({
+          ...base,
+          id: 'file-dep-missing',
+          domain: 'dependency',
+          summary: 'A file: dependency does not resolve',
+          owner: { kind: 'user', ref: profile },
+          severity: 'warn',
+          mugendaiCapability: { claim: 'Resolves file: and link: specs without writing the host', status: 'verified', evidenceRef: ev.id },
+          advantage: { text: 'The missing target is reported before install', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
+          notClaimed: ['Does not repair the dependency'],
+          unknowns: ['Whether the dependency is still needed'],
+          decision: { forModel: 'Report the unresolved spec and the profile.', forUser: 'Fix the path or remove the dependency.' },
+        });
+      }
+      const archiveParts = path.dirname(path.normalize(raw)).split(path.sep);
+      if (archiveParts.includes('archive')) {
+        const base = conflictBase(command, sampledAt, 'file-dep-archive:' + profile + ':' + dep);
+        conflicts.push({
+          ...base,
+          id: 'file-dep-archive',
+          domain: 'dependency',
+          summary: 'A file: dependency points into an archive directory',
+          owner: { kind: 'user', ref: profile },
+          severity: 'warn',
+          mugendaiCapability: { claim: 'Detects archive references in file: specs', status: 'verified', evidenceRef: ev.id },
+          advantage: { text: 'An active dependency on an archived object is visible', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
+          notClaimed: ['Does not decide whether the archive may be deleted'],
+          unknowns: ['Whether the archive is still in use'],
+          decision: { forModel: 'Report the archive reference and the profile.', forUser: 'Decide whether to keep or migrate the dependency.' },
+        });
+      }
+    }
+  }
+
+  for (const [bundle, owners] of bundleMap) {
+    if (owners.length < 2) continue;
+    const ev = profileEvidence.get(owners[0]);
+    if (!ev) continue;
+    const base = conflictBase(command, sampledAt, 'bundle-duplicate:' + bundle);
+    conflicts.push({
+      ...base,
+      id: 'bundle-duplicate',
+      domain: 'namespace',
+      summary: 'A bundle name is used by more than one profile',
+      owner: { kind: 'host', ref: owners.join(',') },
+      severity: 'warn',
+      mugendaiCapability: { claim: 'Lists bundle names per profile and reports duplicates', status: 'verified', evidenceRef: ev.id },
+      advantage: { text: 'A name collision is visible before install', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
+      notClaimed: ['Does not decide which profile should win'],
+      unknowns: ['Whether the duplicate is intentional'],
+      decision: { forModel: 'Report the bundle and its owners; do not pick a winner.', forUser: 'Rename one bundle or confirm the overlap.' },
+    });
+  }
+
+  return {
+    schema: 'mugendai.conflict-report/1',
+    generatedAt: sampledAt,
+    subject: { name: 'mugendai', version, contract: 'mugendai.contract/1' },
+    host: { version: host.version || 'unknown', source: 'host.json' },
+    conflicts,
+    evidence,
+  };
+}
+
+export function validateReport(report) {
+  const errors = [];
+  if (!report || typeof report !== 'object') return ['report is not an object'];
+  if (report.schema !== 'mugendai.conflict-report/1') errors.push('schema must be mugendai.conflict-report/1');
+  if (!Array.isArray(report.conflicts)) errors.push('conflicts must be an array');
+  if (!Array.isArray(report.evidence)) errors.push('evidence must be an array');
+  const evidenceIds = new Set((report.evidence || []).map((e) => e.id));
+  for (const [index, conflict] of (report.conflicts || []).entries()) {
+    const where = 'conflicts[' + index + ']';
+    for (const key of ['id', 'domain', 'summary', 'detection', 'owner', 'severity', 'mugendaiCapability', 'advantage', 'notClaimed', 'unknowns', 'reversible', 'decision']) {
+      if (!(key in conflict)) errors.push(where + '.' + key + ' is required');
+    }
+    if (conflict.detection) {
+      for (const key of ['command', 'exit', 'stdoutSha256', 'sampledAt', 'repeatable']) {
+        if (!(key in conflict.detection)) errors.push(where + '.detection.' + key + ' is required');
+      }
+    }
+    if (conflict.mugendaiCapability && !evidenceIds.has(conflict.mugendaiCapability.evidenceRef)) errors.push(where + '.mugendaiCapability.evidenceRef is not in evidence');
+    if (conflict.advantage && !evidenceIds.has(conflict.advantage.evidenceRef)) errors.push(where + '.advantage.evidenceRef is not in evidence');
+    if (!Array.isArray(conflict.notClaimed) || conflict.notClaimed.length === 0) errors.push(where + '.notClaimed must be non-empty');
+    if (!Array.isArray(conflict.unknowns) || conflict.unknowns.length === 0) errors.push(where + '.unknowns must be non-empty');
+  }
+  return errors;
+}

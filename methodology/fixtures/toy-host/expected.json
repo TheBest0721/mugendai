@@ -1,0 +1,8 @@
+{
+  "conflicts": [
+    "host-version-unknown",
+    "bundle-duplicate",
+    "file-dep-missing",
+    "file-dep-archive"
+  ]
+}
