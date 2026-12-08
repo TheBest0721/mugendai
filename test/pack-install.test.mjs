@@ -64,6 +64,7 @@ test('published tarball is self-contained', async (t) => {
       assert.ok(packed.has(rel), 'tarball must contain ' + rel);
     }
     assert.ok(![...packed].some((p) => p.startsWith('test/')), 'tests must not ship');
+    assert.ok(!packed.has('AGENTS.md'), 'agent instructions with local paths must not ship');
 
     const tgz = path.join(tmp, packJson.filename);
     const app = path.join(tmp, 'app');
@@ -76,6 +77,21 @@ test('published tarball is self-contained', async (t) => {
     const installed = path.join(app, 'node_modules', 'mugendai');
     const bin = path.join(installed, 'bin', 'mugendai.mjs');
     assert.ok(existsSync(path.join(installed, 'mugendai.json')), 'installed package must ship the manifest');
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const offenders = [];
+    const walk = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const next = path.join(dir, entry.name);
+        if (entry.isDirectory()) { walk(next); continue; }
+        if (entry.name.endsWith('.tgz')) continue;
+        const text = readFileSync(next, 'utf8');
+        if (/[A-Za-z]:\\/.test(text)) offenders.push(path.relative(installed, next) + ' (absolute path)');
+        if (text.includes(os.userInfo().username)) offenders.push(path.relative(installed, next) + ' (username)');
+      }
+    };
+    walk(installed);
+    assert.deepEqual(offenders, [], 'the package must not carry local paths or usernames');
+
 
     const version = runNode(bin, ['version'], { env });
     assert.equal(version.exit, 0);
