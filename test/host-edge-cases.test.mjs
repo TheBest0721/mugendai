@@ -141,6 +141,21 @@ test('probe --redact keeps the home path out of an exported report', async () =>
   }
 });
 
+test('a state directory blocked by a file is a warning, not a crash', async () => {
+  const home = await scratch();
+  try {
+    await mkdir(path.join(home, 'profiles'), { recursive: true });
+    await writeFile(path.join(home, '.mugendai'), 'a file where the state directory should be');
+    const doc = await runDoctor(home, { home });
+    assert.equal(doc.code, 2, 'a blocked state directory must stay a warning');
+    const state = doc.json.checks.find((c) => c.id === 'state-dir');
+    assert.equal(state.ok, false);
+    assert.equal(state.level, 'P1');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a relative DSH_HOME is resolved and reported as an absolute path', async () => {
   const home = await scratch();
   try {
