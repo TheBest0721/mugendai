@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+// Edge cases a real DSH home produces: byte-order marks from Windows editors,
+// a single string where an array is expected, hosts packaged as dsh-app-boot,
+// a --home that points at a file, and sessions nested deeper than three levels.
+
+const execFileAsync = promisify(execFile);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CLI = path.join(ROOT, 'bin', 'mugendai.mjs');
+const PROBE = path.join(ROOT, 'adapters', 'dsh', 'probe.mjs');
+
+async function scratch() {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'mgd-edge-'));
+  return dir;
+}
+
+async function put(file, content) {
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, content);
+}
+
+async function runDoctor(home, env = {}) {
+  try {
+    const { stdout } = await execFileAsync(process.execPath, [CLI, 'doctor', '--json'], {
+      env: { ...process.env, DSH_HOME: home, USERPROFILE: env.home || path.dirname(home), HOME: env.home || path.dirname(home) },
+      windowsHide: true,
+    });
+    return { code: 0, json: JSON.parse(stdout) };
+  } catch (e) {
+    return { code: e.code, json: e.stdout ? JSON.parse(e.stdout) : null };
+  }
+}
+
+async function runProbe(home) {
+  const { stdout } = await execFileAsync(process.execPath, [PROBE, '--home', home], { windowsHide: true });
+  return JSON.parse(stdout);
+}
+
+test('a BOM in a profile package.json does not hide the profile', async () => {
+  const home = await scratch();
+  try {
+    const pkg = JSON.stringify({ name: 'alpha', dependencies: {}, dsh: { profile: { bundles: ['core', 'core'] } } });
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), '\uFEFF' + pkg);
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles.length, 1, 'doctor must read a BOM-prefixed package.json');
+    const report = await runProbe(home);
+    assert.ok(report.conflicts.some((c) => c.id === 'bundle-duplicate'), 'probe must read the same file');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a string where a bundle array is expected is ignored, not split into characters', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: 'aa' } },
+    }));
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].bundleCount, 0);
+    assert.deepEqual(doc.json.dsh.profiles[0].bundles, []);
+    const report = await runProbe(home);
+    assert.ok(!report.conflicts.some((c) => c.id === 'bundle-duplicate'), 'characters must not become bundles');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('the host version is read from dsh-app-boot as well as dsh', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'profiles', 'alpha', 'node_modules', '@deepseek-ai', 'dsh-app-boot', 'package.json'),
+      JSON.stringify({ name: '@deepseek-ai/dsh-app-boot', version: '2.5.0' }));
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].dshVersion, '2.5.0');
+    const report = await runProbe(home);
+    assert.equal(report.host.version, '2.5.0');
+    assert.ok(!report.conflicts.some((c) => c.id === 'host-version-unknown'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a --home that points at a file is reported as a missing home', async () => {
+  const home = await scratch();
+  try {
+    const file = path.join(home, 'not-a-home.txt');
+    await writeFile(file, 'x');
+    const doc = await runDoctor(file);
+    assert.equal(doc.json.dsh.found, false);
+    assert.equal(doc.code, 1, 'a file is not a usable DSH home');
+    const report = await runProbe(file);
+    assert.ok(report.conflicts.some((c) => c.id === 'host-home-missing'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('sessions nested deeper than three directories are still counted', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'sessions', 'a', 'b', 'c', 'd', 'session.jsonl.zstd'), 'z');
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.sessions.byExt['.jsonl.zstd'], 1, 'doctor and probe must agree on nested sessions');
+    const report = await runProbe(home);
+    assert.ok(report.conflicts.some((c) => c.id === 'session-compressed'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a relative DSH_HOME is resolved and reported as an absolute path', async () => {
+  const home = await scratch();
+  try {
+    const doc = await runDoctor('relative/dsh', { home });
+    assert.ok(path.isAbsolute(doc.json.dsh.home), 'reported home must be absolute: ' + doc.json.dsh.home);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
