@@ -1,10 +1,13 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 
 const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 const nowIso = () => new Date().toISOString();
+// One source of truth for the version: the package that ships this adapter.
+const PACKAGE_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 async function readJson(file) {
   try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; }
@@ -57,8 +60,8 @@ function conflict(id, domain, summary, owner, severity, capability, advantage, n
 
 export async function detectDshConflicts(home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), opts = {}) {
   const sampledAt = opts.sampledAt || nowIso();
-  const version = opts.version || '0.4.0';
-  const command = 'node adapters/dsh/probe.mjs --home ' + path.relative(process.cwd(), home);
+  const version = opts.version || PACKAGE_VERSION;
+  const command = opts.command || ('node adapters/dsh/probe.mjs --home ' + path.relative(process.cwd(), home));
   const evidence = [];
   const conflicts = [];
   const hostEvidence = evidenceFor('E-host', 'host', JSON.stringify({ home }), sampledAt);

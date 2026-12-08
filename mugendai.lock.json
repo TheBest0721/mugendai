@@ -2,7 +2,7 @@
   "schema": "mugendai.lock/1",
   "manifestSchema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "hashes": {
     "bin/mugendai.mjs": "d5faaac35d7c7021866e04e3a4c38d373652525379294685a51c9173510cb7b4",
     "lib/check.mjs": "7ae0b7663e5548efbb6065fd934f56ee62294bb94377cd2b7dc0fa7b1a8c6519",

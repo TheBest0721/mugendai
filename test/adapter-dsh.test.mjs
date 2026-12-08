@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, stat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -37,7 +37,9 @@ test('dsh adapter detects read-only conflicts', { skip: !hasAdapter }, async () 
     await writeFile(path.join(home, 'sessions', 's1', 'session.v4.jsonl.zstd'), 'zstd');
 
     const { detectDshConflicts } = await import(pathToFileURL(ADAPTER).href);
-    const report = await detectDshConflicts(home, { sampledAt: '2026-12-09T00:00:00.000Z', version: '0.4.0' });
+    const report = await detectDshConflicts(home, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    const pkg = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.equal(report.subject.version, pkg.version, 'adapter reports the packaged version');
     const ids = new Set(report.conflicts.map((c) => c.id));
     for (const id of ['host-version-unknown', 'bundle-duplicate', 'file-dep-missing', 'session-compressed', 'profile-backup']) {
       assert.ok(ids.has(id), 'missing ' + id);
