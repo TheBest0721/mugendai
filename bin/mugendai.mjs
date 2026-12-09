@@ -67,9 +67,15 @@ try {
     const r = await doctor();
     const out = flag('redact') ? redact(r) : r;
     if (flag('log')) {
-      const dir = path.join(os.homedir(), '.mugendai', 'logs');
-      await mkdir(dir, { recursive: true });
-      await appendFile(path.join(dir, 'doctor.jsonl'), JSON.stringify({ ts: new Date().toISOString(), fingerprint: out.fingerprint, exit: out.exit, checks: out.checks }) + '\n', 'utf8');
+      // Logging is auxiliary: a blocked or read-only state directory must not
+      // swallow the report the user asked for.
+      try {
+        const dir = path.join(os.homedir(), '.mugendai', 'logs');
+        await mkdir(dir, { recursive: true });
+        await appendFile(path.join(dir, 'doctor.jsonl'), JSON.stringify({ ts: new Date().toISOString(), fingerprint: out.fingerprint, exit: out.exit, checks: out.checks }) + '\n', 'utf8');
+      } catch (e) {
+        console.error('mugendai: log not written: ' + (e && e.message ? e.message : e));
+      }
     }
     console.log(flag('json') ? JSON.stringify(out, null, 2) : human(out));
     process.exitCode = r.exit;

@@ -96,13 +96,30 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
 
   const profilesDir = path.join(home, 'profiles');
   const profiles = await listDirs(profilesDir);
-  let hostVersion = null;
+  // Same override the kernel honours, so both tools tell the same story.
+  let hostVersion = process.env.MUGENDAI_DSH_VERSION || null;
 
   for (const profile of profiles) {
     const profileDir = path.join(profilesDir, profile);
     const rel = 'profiles/' + profile + '/package.json';
     const pkg = await readJson(path.join(profileDir, 'package.json'));
-    if (!pkg) continue;
+    if (!pkg) {
+      if (await fileExists(path.join(profileDir, 'package.json'))) {
+        const badEv = evidenceFor('E-' + profile, rel, 'unreadable', sampledAt);
+        evidence.push(badEv);
+        conflicts.push(conflict(
+          'profile-manifest-unreadable', 'config', 'A profile package.json exists but cannot be parsed',
+          { kind: 'host', ref: profile }, 'warn',
+          { claim: 'Reports an unreadable profile instead of hiding it', status: 'verified', evidenceRef: badEv.id },
+          { text: 'A broken manifest is visible before any install', scope: 'read-only probe', evidenceRef: badEv.id, comparable: false },
+          ['Does not repair or rewrite the manifest'],
+          ['Whether the file is truncated, encoded differently, or a directory'],
+          { forModel: 'Report the profile and the unreadable manifest; do not guess its contents.', forUser: 'Open the file and restore valid JSON.' },
+          command, sampledAt, 'profile-manifest-unreadable:' + profile
+        ));
+      }
+      continue;
+    }
     const ev = evidenceFor('E-' + profile, rel, JSON.stringify(pkg), sampledAt);
     evidence.push(ev);
 

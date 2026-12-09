@@ -36,6 +36,7 @@ Before sharing a report outside the machine, add `--redact`. It replaces the hom
 | DSH observation | Conflict id |
 | --- | --- |
 | host version absent | host-version-unknown |
+| profile package.json unreadable | profile-manifest-unreadable |
 | same bundle name in two profiles | bundle-duplicate |
 | file: / link: target missing | file-dep-missing |
 | file: target under archive/ or Gravestone/ | file-dep-archive |

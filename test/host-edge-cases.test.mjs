@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { validateReport } from '../methodology/conformance/lib.mjs';
 
 // Edge cases a real DSH home produces: byte-order marks from Windows editors,
 // a single string where an array is expected, hosts packaged as dsh-app-boot,
@@ -57,6 +58,27 @@ test('a BOM in a profile package.json does not hide the profile', async () => {
   }
 });
 
+test('a corrupt profile manifest is reported, not silently skipped', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), '{ "name": "alpha", ');
+    await put(path.join(home, 'profiles', 'beta', 'package.json'), JSON.stringify({ name: 'beta', dependencies: {}, dsh: { profile: { bundles: [] } } }));
+
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles.length, 2, 'an unreadable profile must stay visible');
+    const check = doc.json.checks.find((c) => c.id === 'profile-manifest:alpha');
+    assert.ok(check, 'doctor must report the unreadable manifest');
+    assert.equal(check.ok, false);
+    assert.equal(check.level, 'P1');
+
+    const report = await runProbe(home);
+    assert.ok(report.conflicts.some((c) => c.id === 'profile-manifest-unreadable' && c.owner.ref === 'alpha'));
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a string where a bundle array is expected is ignored, not split into characters', async () => {
   const home = await scratch();
   try {
@@ -85,6 +107,29 @@ test('the host version is read from dsh-app-boot as well as dsh', async () => {
     assert.equal(doc.json.dsh.profiles[0].dshVersion, '2.5.0');
     const report = await runProbe(home);
     assert.equal(report.host.version, '2.5.0');
+    assert.ok(!report.conflicts.some((c) => c.id === 'host-version-unknown'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('MUGENDAI_DSH_VERSION overrides both tools', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    const env = { ...process.env, MUGENDAI_DSH_VERSION: '9.9.9', USERPROFILE: home, HOME: home, DSH_HOME: home };
+    let doc;
+    try {
+      const { stdout } = await execFileAsync(process.execPath, [CLI, 'doctor', '--json'], { env, windowsHide: true });
+      doc = JSON.parse(stdout);
+    } catch (e) { doc = JSON.parse(e.stdout); }
+    assert.equal(doc.dsh.profiles[0].dshVersion, '9.9.9');
+
+    const { stdout } = await execFileAsync(process.execPath, [PROBE, '--home', home], { env, windowsHide: true });
+    const report = JSON.parse(stdout);
+    assert.equal(report.host.version, '9.9.9');
     assert.ok(!report.conflicts.some((c) => c.id === 'host-version-unknown'));
   } finally {
     await rm(home, { recursive: true, force: true });

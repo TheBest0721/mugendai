@@ -68,6 +68,23 @@ test('an empty DSH home warns (exit 2) and a missing one blocks (exit 1)', async
   }
 });
 
+test('a blocked log directory does not swallow the doctor report', async () => {
+  const s = await scratch();
+  try {
+    const empty = path.join(s.root, 'empty');
+    await mkdir(empty, { recursive: true });
+    await mkdir(path.join(s.home, '.mugendai'), { recursive: true });
+    await writeFile(path.join(s.home, '.mugendai', 'logs'), 'a file where the directory should be');
+
+    const r = await cli(['doctor', '--log', '--json'], { ...s.env, DSH_HOME: empty });
+    assert.equal(r.code, 2, 'the diagnostic exit code must survive a logging failure');
+    assert.equal(JSON.parse(r.stdout).schema, 'mugendai.doctor/1');
+    assert.match(r.stderr, /log not written/);
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
 test('--log and evidence write only under the state directory', async () => {
   const s = await scratch();
   try {
