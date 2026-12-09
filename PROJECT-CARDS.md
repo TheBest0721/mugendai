@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F38,Q17,T4 -->
+<!-- deep-ptc:project-cards v1 next=R5,F38,Q23,T5 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -22,14 +22,14 @@
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=3 updated=2026-12-09T14:40:37.027Z -->
+<!-- card id=requirements kind=requirements rev=4 updated=2026-12-09T14:51:24.007Z -->
 
-- **Q11** 在 virtual DSH 或真实 DSH 进程内完成一次装/卸验证（当前为临时目录等价隔离）。
-- **Q12** GitHub 远端与 CI 实跑一次 windows-latest + Node 22/24 矩阵。
-- **Q13** 推进 L2/L3 证据：probe 的 notClaimed/unknowns 与 methodology 的 L0–L4 对齐。
-- **Q14** 把作者占位 Mugendai Dev <dev@localhost> 换成真实值。
-- **Q15** [done] probe 大报告已按 (id, profile) 聚合，逐项明细在 affected[]；100×20 从 2713KB 降到 326KB。
-- **Q16** methodology 的 plan/verify 尚未实现，与 PORTING.md §2 的描述对齐或降级文档。
+- **Q17** 在 virtual DSH 或真实 DSH 进程内完成一次装/卸验证（当前为临时目录等价隔离）。
+- **Q18** GitHub 远端与 CI 实跑一次 windows-latest + Node 22/24 矩阵。
+- **Q19** 推进 L2/L3 证据：probe 的 notClaimed/unknowns 与 methodology 的 L0–L4 对齐。
+- **Q20** 把作者占位 Mugendai Dev <dev@localhost> 换成真实值。
+- **Q21** [done] probe 大报告已按 (id, profile) 聚合，逐项明细在 affected[]；100×20 从 2713KB 降到 326KB。
+- **Q22** [done] methodology 文档已降级为只承诺 detect，附 plan/verify 草案；导出面由测试固定（v0.5.1）。
 
 
 ## Mugendai 项目约定
@@ -42,8 +42,9 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=3 updated=2026-12-09T14:31:57.914Z -->
+<!-- card id=tasks kind=tasks rev=4 updated=2026-12-09T14:40:42.049Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
 - **T3** [done] 继续对 Mugendai 做严谨验证，找缺陷并修复。 — 第二轮验证完成：新增 5 个缺陷修复（项目外文件哈希、锁被空写、静默跳过坏清单、env 不一致、日志失败吞报告），45 测试在 Node 22/24 与新克隆全绿，安装链 40/40，模糊 100 种子零分歧，发布 v0.4.3。 (12/09)
+- **T4** [done] 实现 Q9：probe 大报告按 profile 聚合，降低报告体积同时保留逐项证据。 — Q9 完成：probe 按 (id, profile) 聚合，逐项明细进 affected[]；40×20 报告 1086KB→131KB、100×20 2713KB→326KB；schema/校验/文档/测试同步，46 测试在 Node 22/24 与新克隆全绿，发布 v0.5.0。 (12/09)
