@@ -67,6 +67,16 @@ function conflict(id, domain, summary, owner, severity, capability, advantage, n
   };
 }
 
+// Only column-0 rows belong to a patch's top-level array; nested lists under a
+// row's config legitimately reuse ids across different parents.
+function topLevelPatchRows(text) {
+  const counts = new Map();
+  for (const match of text.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
+    counts.set(match[1], (counts.get(match[1]) || 0) + 1);
+  }
+  return counts;
+}
+
 // Attach the per-item detail that aggregation would otherwise hide.
 function withAffected(report, affected) {
   if (affected.length) report.affected = affected;
@@ -152,11 +162,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     if (patchText !== null) {
       const patchEv = evidenceFor('E-patch-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchText, sampledAt, 'file-hash');
       evidence.push(patchEv);
-      // Only column-0 rows belong to the patch's top-level array; nested lists under
-      // a row's config legitimately reuse ids across different parents.
-      const rowIds = [...patchText.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)].map((m) => m[1]);
-      const rowCounts = new Map();
-      for (const id of rowIds) rowCounts.set(id, (rowCounts.get(id) || 0) + 1);
+      const rowCounts = topLevelPatchRows(patchText);
       const duplicatedRows = [...rowCounts.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
       if (duplicatedRows.length) {
         conflicts.push(withAffected(conflict(
@@ -252,6 +258,28 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     }
   }
 
+
+  const homePatchPath = path.join(home, 'cordis.patch.yml');
+  let homePatchText = null;
+  try { homePatchText = await readFile(homePatchPath, 'utf8'); } catch { homePatchText = null; }
+  if (homePatchText !== null) {
+    const homePatchEv = evidenceFor('E-patch-home', 'cordis.patch.yml', homePatchText, sampledAt, 'file-hash');
+    evidence.push(homePatchEv);
+    const homeRows = topLevelPatchRows(homePatchText);
+    const homeDupes = [...homeRows.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
+    if (homeDupes.length) {
+      conflicts.push(withAffected(conflict(
+        'patch-duplicate-row', 'patch', 'A patch row id is declared more than once in the home patch',
+        { kind: 'host', ref: 'home' }, 'warn',
+        { claim: 'Counts patch row ids without interpreting the patch', status: 'verified', evidenceRef: homePatchEv.id },
+        { text: 'A silently shadowed row is visible before it changes behaviour', scope: 'read-only probe', evidenceRef: homePatchEv.id, comparable: false },
+        ['Does not decide which declaration wins', 'Does not parse the patch body'],
+        ['Whether the later declaration is intentional'],
+        { forModel: 'Report the duplicated row ids in the home patch; do not pick a winner.', forUser: 'Merge the declarations or remove the shadowed one.' },
+        command, sampledAt, 'patch-duplicate-row:home:' + homeDupes.join(',')
+      ), homeDupes.map((id) => ({ ref: id, detail: 'declared ' + homeRows.get(id) + ' times' }))));
+    }
+  }
 
   const sessionFiles = await walkFiles(path.join(home, 'sessions'));
   const compressed = sessionFiles.filter((file) => file.endsWith('.jsonl.zstd'));

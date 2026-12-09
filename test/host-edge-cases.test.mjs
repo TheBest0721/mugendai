@@ -109,6 +109,25 @@ test('a patch row declared twice is reported once with every id', async () => {
   }
 });
 
+test('a duplicated row in the home patch is reported against the home', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'cordis.patch.yml'), '- id: shared-row\n- id: shared-row\n');
+    const report = await runProbe(home);
+    const dup = report.conflicts.filter((c) => c.id === 'patch-duplicate-row');
+    assert.equal(dup.length, 1);
+    assert.equal(dup[0].owner.ref, 'home');
+    assert.deepEqual(dup[0].affected.map((a) => a.ref), ['shared-row']);
+    assert.ok(report.evidence.some((e) => e.ref === 'cordis.patch.yml' && e.kind === 'file-hash'));
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a corrupt profile manifest is reported, not silently skipped', async () => {
   const home = await scratch();
   try {

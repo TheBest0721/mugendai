@@ -33,7 +33,7 @@ Checked against the upstream documentation on 2026-12-10. Each row says what the
 
 1. **Patch rows are counted, not interpreted.** The probe reads `profiles/<name>/cordis.patch.yml`, hashes it, extracts row ids and reports `patch-duplicate-row` when one id is declared twice (the later row silently wins). It does not apply or diff the patch, so a row replaced with a surprising value is still invisible; the conflict class has an implementation only for the duplicate case.
 2. **Bundle manifests are not parsed.** Only the profile's bundle list is read; `dsh.bundle.patch` in each bundle's own package.json is not followed, so bundle-level patch chains are out of scope.
-3. **Home patch and `--patch` overlays are ignored.** The architecture puts them after the profile layer; a conflict introduced there cannot be seen by the adapter.
+3. **The home patch is scanned for duplicates only; `--patch` overlays are ignored.** The architecture puts the home patch and the invocation overlays after the profile layer. The probe reads `$DSH_HOME/cordis.patch.yml`, hashes it and reports duplicate top-level row ids, but it does not interpret either layer.
 4. **Session format versions are matched by suffix.** That is deliberate, because the upstream list of released formats grows (v4 is already in use here) and a fixed version list would silently stop counting.
 
 ## Correction history
