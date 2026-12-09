@@ -63,6 +63,24 @@ test('rejects path escape', async () => {
   assert.ok(r.issues.some((i) => i.code === 'manifest' && i.level === 'P0'));
 });
 
+test('a manifest that escapes the project is rejected without reading outside files', async () => {
+  const root = await fixture();
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'mgd-outside-'));
+  try {
+    await writeFile(path.join(outside, 'secret.txt'), 'secret\n');
+    const r = await checkProject({
+      root,
+      manifest: manifest({ ...BASE, files: ['lib/a.mjs', path.join('..', path.basename(outside), 'secret.txt')] }),
+    });
+    assert.ok(r.issues.some((i) => i.code === 'manifest' && i.level === 'P0'));
+    assert.deepEqual(r.hashes, {}, 'no file outside the project may be hashed');
+    assert.deepEqual(r.files, []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
 test('reports missing files', async () => {
   const r = await run({ ...BASE, files: ['lib/a.mjs', 'lib/missing.mjs'] });
   assert.ok(r.issues.some((i) => i.code === 'missing-file' && i.level === 'P0'));

@@ -42,6 +42,27 @@ async function project() {
   return root;
 }
 
+test('--update-lock refuses to overwrite a good lock from a broken manifest', async () => {
+  const root = await project();
+  try {
+    const manifest = path.join(root, 'mugendai.json');
+    await cli(['check', '--manifest', manifest, '--update-lock']);
+    const lockPath = path.join(root, 'mugendai.lock.json');
+    const before = await readFile(lockPath, 'utf8');
+
+    const broken = JSON.parse(before ? await readFile(manifest, 'utf8') : '{}');
+    broken.modules[0].entry = '../escape.mjs';
+    await writeFile(manifest, JSON.stringify(broken, null, 2));
+
+    const r = await cli(['check', '--manifest', manifest, '--update-lock']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /lock not updated/);
+    assert.equal(await readFile(lockPath, 'utf8'), before, 'a failed check must not rewrite the lock');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('--manifest hashes and locks the manifest directory, not the CLI directory', async () => {
   const root = await project();
   const repoLock = path.join(ROOT, 'mugendai.lock.json');

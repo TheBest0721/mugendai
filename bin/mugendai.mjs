@@ -46,7 +46,10 @@ async function runCheck() {
   const lock = flag('update-lock') ? null : await loadJson(lockPath);
   const r = await checkProject({ root, manifest, lock });
   if (flag('update-lock')) {
-    await writeFile(lockPath, JSON.stringify(makeLock(manifest, r.hashes), null, 2) + '\n', 'utf8');
+    // Never rewrite the lock from a failed check: a malformed manifest would
+    // replace real hashes with an empty set.
+    if (r.ok) await writeFile(lockPath, JSON.stringify(makeLock(manifest, r.hashes), null, 2) + '\n', 'utf8');
+    else console.error('lock not updated: check has blocking issues');
   }
   if (flag('json')) {
     console.log(JSON.stringify({ ok: r.ok, manifest: file, files: r.files, hashes: r.hashes, issues: r.issues, lock: !flag('update-lock') }, null, 2));
