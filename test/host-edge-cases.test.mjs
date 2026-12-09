@@ -83,6 +83,32 @@ test('many broken dependencies collapse into one conflict with an affected list'
   }
 });
 
+test('a patch row declared twice is reported once with every id', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    const patch = ['- id: ui-chat', '  disabled: false', '- id: ui-chat', '  disabled: true', '- id: agent-preset', ''].join('\n');
+    await put(path.join(home, 'profiles', 'alpha', 'cordis.patch.yml'), patch);
+
+    const report = await runProbe(home);
+    const dup = report.conflicts.filter((c) => c.id === 'patch-duplicate-row');
+    assert.equal(dup.length, 1);
+    assert.deepEqual(dup[0].affected.map((a) => a.ref), ['ui-chat']);
+    assert.equal(dup[0].owner.ref, 'alpha');
+    assert.ok(report.evidence.some((e) => e.ref === 'profiles/alpha/cordis.patch.yml' && e.kind === 'file-hash'));
+    assert.deepEqual(validateReport(report), []);
+
+    await put(path.join(home, 'profiles', 'alpha', 'cordis.patch.yml'),
+      '- id: one\n  config:\n    plugins:\n      - id: nested\n      - id: nested\n- id: two\n');
+    const clean = await runProbe(home);
+    assert.ok(!clean.conflicts.some((c) => c.id === 'patch-duplicate-row'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a corrupt profile manifest is reported, not silently skipped', async () => {
   const home = await scratch();
   try {

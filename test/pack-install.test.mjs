@@ -85,7 +85,9 @@ test('published tarball is self-contained', async (t) => {
         if (entry.isDirectory()) { walk(next); continue; }
         if (entry.name.endsWith('.tgz')) continue;
         const text = readFileSync(next, 'utf8');
-        if (/[A-Za-z]:\\/.test(text)) offenders.push(path.relative(installed, next) + ' (absolute path)');
+        // A real absolute path has at least two segments; a lone "d:\s" in source
+        // (a regex escape) must not be mistaken for one.
+        if (/[A-Za-z]:\\[A-Za-z0-9_. -]{2,}\\/.test(text)) offenders.push(path.relative(installed, next) + ' (absolute path)');
         if (text.includes(os.userInfo().username)) offenders.push(path.relative(installed, next) + ' (username)');
       }
     };

@@ -1,0 +1,41 @@
+# DSH assumptions used by the adapter
+
+Checked against the upstream documentation on 2026-12-10. Each row says what the adapter assumes, where it assumes it, and what the upstream source actually says. When the source does not promise it, the row says so and the probe keeps reporting the observation instead of a guess.
+
+## Sources
+
+- Architecture: https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md
+- Profile loading and composition: https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/app-boot/README.md
+- Plugin manager (bundles, `dsh.profile.bundles`, installs): https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/boot/plugin-manager/README.md
+- Session persistence and the on-disk layout: https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-jsonl/README.md
+- Package manifest fields: https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/util/package-manifest/README.md
+
+## Confirmed assumptions
+
+| Assumption | Where the adapter uses it | Upstream statement |
+| --- | --- | --- |
+| The harness home holds `profiles/<name>`. | `probe.mjs --home`, `adapters/dsh/lib.mjs` | "A profile lives at `$DSH_HOME/profiles/<name>`" (app-boot README, Profiles). |
+| A profile declares its bundles in `package.json` under `dsh.profile.bundles`. | bundle-duplicate probe | "Each declares itself in its own `package.json` under a `dsh` field: `dsh.profile` lists a profile's bundles" (architecture, Profiles and bundles); the plugin manager "changes `package.json`'s ordered `dsh.profile.bundles` list". |
+| A profile keeps a `cordis.patch.yml`. | not parsed yet (known gap) | "keeps the user's own `cordis.patch.yml`" (architecture); profile layer applies after bundles. |
+| Session logs live under the harness home and are zstd-compressed JSONL named `session[.vN].jsonl.zstd`. | session-compressed probe | The JSONL backend documents `<root>/--<normalized-cwd>--/<encoded-id>/session.vN.jsonl.zstd` for released formats v0–v3. Observed on this machine: `session.v4.jsonl.zstd`, so the probe matches by suffix `.jsonl.zstd` instead of a fixed version. |
+| Bundles and out-of-tree plugins are installed as profile dependencies. | file-dep-missing / file-dep-archive | The plugin manager installs and removes external bundles for the current profile and manages bundle dependencies with pnpm; `file:` / `link:` are pnpm specifiers. The exact resolution rule is npm/pnpm semantics, not a DSH promise. |
+
+## Not promised upstream
+
+| Assumption | How the adapter handles it |
+| --- | --- |
+| The home is `~/.dsh` when `DSH_HOME` is unset. | `DSH_HOME` is the documented name; the `~/.dsh` default is observed locally, not quoted from a doc. The probe prints the resolved home so the reader can see which one it used. |
+| The host version is readable from `profiles/*/node_modules/@deepseek-ai/{dsh,dsh-app-boot}/package.json`. | Not documented as a storage location. The probe reports `host-version-unknown` instead of guessing, and honours `MUGENDAI_DSH_VERSION`. |
+| Profile backups are named `*.bak*`. | Only observed on this machine. The probe reports their presence as `info`, never as a blocker. |
+| `file:../..` specs that point into `archive/` or `Gravestone/` are stale. | Heuristic. The conflict says "points into an archive directory" and lists the spec; it does not claim the archive is unused. |
+
+## Known gaps
+
+1. **Patch rows are counted, not interpreted.** The probe reads `profiles/<name>/cordis.patch.yml`, hashes it, extracts row ids and reports `patch-duplicate-row` when one id is declared twice (the later row silently wins). It does not apply or diff the patch, so a row replaced with a surprising value is still invisible; the conflict class has an implementation only for the duplicate case.
+2. **Bundle manifests are not parsed.** Only the profile's bundle list is read; `dsh.bundle.patch` in each bundle's own package.json is not followed, so bundle-level patch chains are out of scope.
+3. **Home patch and `--patch` overlays are ignored.** The architecture puts them after the profile layer; a conflict introduced there cannot be seen by the adapter.
+4. **Session format versions are matched by suffix.** That is deliberate, because the upstream list of released formats grows (v4 is already in use here) and a fixed version list would silently stop counting.
+
+## Correction history
+
+- 2026-12-10: profile evidence was labelled `file-hash` but hashed a re-serialised JSON object. It now hashes the bytes on disk, and `test/adapter-dsh.test.mjs` pins that a whitespace-only change moves the hash.

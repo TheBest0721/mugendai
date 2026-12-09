@@ -10,10 +10,16 @@ Status: trial | License: MIT (machine-readable spec; see LICENSES.md)
 | L3 | Different machine | Environment differences (OS, version, permissions) | An independent operator; L4 | About 1 hour per release |
 | L4 | External replication | Real independent use | Nothing beyond the observed use | Ongoing |
 
+Evidence kinds:
+
+- `file-hash` hashes the bytes on disk; a verifier must be able to recompute it with `sha256sum <file>`. Never hash a re-serialised object and call it a file hash.
+- `doc`, `test` and `command-output` hash the canonical text of that artifact, not a path.
+
 Rules:
 
 - Label the highest level actually reached, not the intended one.
 - A gate that only proves L1 must say so; do not call it L3.
-- Current Mugendai P0 is L1: same-host, same state. The toy-host conformance is also L1.
-- L2 and L3 are not done. Do not claim installability or compatibility from L1 results.
+- The package install path is **L2 on one machine**: the tarball is installed into an empty prefix with an empty DSH home and a fresh clone, then doctor/check/probe run there (see `_analysis/isolated/verify-install.mjs` and `test/pack-install.test.mjs`). This proves zero-state installability on this OS, not on another machine.
+- Host observation and the toy-host conformance remain **L1**: same host, same state.
+- L3 (a different machine) and L4 (external use) are not done. Do not claim cross-machine compatibility from L2 results.
 - A failure at any level belongs in the evidence, not only in a chat message.
