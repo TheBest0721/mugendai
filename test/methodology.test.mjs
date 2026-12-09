@@ -38,6 +38,14 @@ test('methodology survives deleting adapters', async () => {
   }
 });
 
+test('the methodology exports only the implemented surface', async () => {
+  assert.deepEqual(Object.keys(await import('../methodology/conformance/lib.mjs')).sort(), [
+    'METHODOLOGY_VERSION',
+    'detectConflicts',
+    'validateReport',
+  ], 'adding plan/verify means updating PORTING and this test together');
+});
+
 test('methodology does not import the kernel or an adapter', async () => {
   for (const rel of ['methodology/conformance/lib.mjs', 'methodology/conformance/run.mjs']) {
     const text = await readFile(path.join(ROOT, rel), 'utf8');

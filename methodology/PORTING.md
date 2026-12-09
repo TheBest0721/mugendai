@@ -13,13 +13,53 @@ Status: trial | License: CC BY 4.0
 | capability | a service, event, tool or slot the host actually provides |
 | session | the durable log the host replays |
 
-## 2. Implement three functions
+## 2. What to implement
 
-- detect(env): read-only observations. Return host version or unknown, profiles, bundles, dependency specs, state directories and session format.
-- plan(env): classify conflicts and produce the evidence object. Do not write.
-- verify(env): rerun the probes and compare. Return pass or fail with evidence.
+The reference implementation implements one function today. `plan` and `verify` are specified below but **not implemented**; do not claim them.
+
+### 2.1 detect(env) — implemented
+
+Read-only observations. Return host version or unknown, profiles, bundles, dependency specs, state directories and session format. The conformance runner calls only this function plus `validateReport`.
 
 Prefer declarative probes over executable hooks. A probe is data: an id, a path, an assertion. Do not load arbitrary JavaScript from third parties.
+
+### 2.2 plan(env) — draft, not implemented
+
+Input: a detection report and the host root. Output: a `mugendai.plan/1` document.
+
+    {
+      "schema": "mugendai.plan/1",
+      "generatedAt": "<iso-8601>",
+      "subject": { "name": "...", "version": "...", "contract": "..." },
+      "actions": [
+        {
+          "id": "<stable id>",
+          "kind": "none | config-only | restore-file",
+          "target": "<host-relative path>",
+          "beforeSha256": "<hex or null>",
+          "afterSha256": "<hex or null>",
+          "backupRef": "<path or null>",
+          "rollbackCmd": "<command or null>",
+          "blastRadius": "<read-only | profile | host>",
+          "dryRun": true
+        }
+      ]
+    }
+
+Rules: no action without a conflict that justifies it; every action carries a rollback; the plan is rendered before anything is applied; an unknown stays unknown instead of becoming a guessed action.
+
+### 2.3 verify(env) — draft, not implemented
+
+Input: the plan and the before/after detection reports. Output: a `mugendai.verify/1` document.
+
+    {
+      "schema": "mugendai.verify/1",
+      "pass": true,
+      "comparisons": [ { "ref": "...", "beforeSha256": "...", "afterSha256": "...", "changed": false } ],
+      "evidence": [ "<evidence object>" ]
+    }
+
+Rules: verify never writes; a failed comparison is evidence with a reason, not an exception.
 
 ## 3. Provide a fixture
 
