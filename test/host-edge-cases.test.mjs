@@ -58,6 +58,31 @@ test('a BOM in a profile package.json does not hide the profile', async () => {
   }
 });
 
+test('many broken dependencies collapse into one conflict with an affected list', async () => {
+  const home = await scratch();
+  try {
+    const deps = {};
+    for (let i = 0; i < 30; i++) deps['dep-' + i] = 'file:./missing-' + i;
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: deps, dsh: { profile: { bundles: ['core', 'core', 'ui'] } },
+    }));
+
+    const report = await runProbe(home);
+    const missing = report.conflicts.filter((c) => c.id === 'file-dep-missing');
+    assert.equal(missing.length, 1, 'one conflict per profile, not one per dependency');
+    assert.equal(missing[0].affected.length, 30);
+    assert.deepEqual(new Set(missing[0].affected.map((a) => a.ref)).size, 30);
+    assert.ok(missing[0].affected.every((a) => a.detail && a.detail.startsWith('file:./missing-')));
+
+    const dupes = report.conflicts.filter((c) => c.id === 'bundle-duplicate');
+    assert.equal(dupes.length, 1);
+    assert.deepEqual(dupes[0].affected.map((a) => a.ref), ['core']);
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a corrupt profile manifest is reported, not silently skipped', async () => {
   const home = await scratch();
   try {

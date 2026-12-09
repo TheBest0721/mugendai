@@ -65,6 +65,12 @@ function conflict(id, domain, summary, owner, severity, capability, advantage, n
   };
 }
 
+// Attach the per-item detail that aggregation would otherwise hide.
+function withAffected(report, affected) {
+  if (affected.length) report.affected = affected;
+  return report;
+}
+
 export async function detectDshConflicts(home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), opts = {}) {
   const sampledAt = opts.sampledAt || nowIso();
   const version = opts.version || PACKAGE_VERSION;
@@ -131,54 +137,65 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       }
     }
 
-    const seenBundles = new Set();
-    // A malformed bundles value must not be iterated as a string of characters.
+    // One conflict per (id, profile) with an `affected` list: a host with hundreds of
+    // broken dependencies should not produce a megabyte report, but each item must
+    // stay traceable.
     const bundleValue = pkg.dsh && pkg.dsh.profile ? pkg.dsh.profile.bundles : null;
-    for (const bundle of (Array.isArray(bundleValue) ? bundleValue : [])) {
-      if (seenBundles.has(bundle)) {
-        conflicts.push(conflict(
-          'bundle-duplicate', 'namespace', 'A bundle name appears more than once in one profile',
-          { kind: 'host', ref: profile }, 'warn',
-          { claim: 'Lists bundle names per profile and reports duplicates within it', status: 'verified', evidenceRef: ev.id },
-          { text: 'A duplicate entry is visible before install', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
-          ['Does not decide which entry should win'],
-          ['Whether the duplicate is intentional'],
-          { forModel: 'Report the duplicate and the profile; do not pick a winner.', forUser: 'Remove the duplicate entry or confirm it.' },
-          command, sampledAt, 'bundle-duplicate:' + profile + ':' + bundle
-        ));
-      }
-      seenBundles.add(bundle);
+    const bundles = Array.isArray(bundleValue) ? bundleValue : [];
+    const bundleCounts = new Map();
+    for (const bundle of bundles) {
+      const key = String(bundle);
+      bundleCounts.set(key, (bundleCounts.get(key) || 0) + 1);
+    }
+    const duplicated = [...bundleCounts.entries()].filter(([, count]) => count > 1).map(([name]) => name).sort();
+    if (duplicated.length) {
+      conflicts.push(withAffected(conflict(
+        'bundle-duplicate', 'namespace', 'A bundle name appears more than once in one profile',
+        { kind: 'host', ref: profile }, 'warn',
+        { claim: 'Lists bundle names per profile and reports duplicates within it', status: 'verified', evidenceRef: ev.id },
+        { text: 'A duplicate entry is visible before install', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+        ['Does not decide which entry should win'],
+        ['Whether the duplicate is intentional'],
+        { forModel: 'Report the duplicate and the profile; do not pick a winner.', forUser: 'Remove the duplicate entry or confirm it.' },
+        command, sampledAt, 'bundle-duplicate:' + profile + ':' + duplicated.join(',')
+      ), duplicated.map((name) => ({ ref: name, detail: 'listed ' + bundleCounts.get(name) + ' times' }))));
     }
 
+    const missingDeps = [];
+    const archivedDeps = [];
     for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {
       if (typeof spec !== 'string' || !/^(file|link):/.test(spec)) continue;
       const raw = spec.replace(/^(file|link):/, '');
       const resolved = path.isAbsolute(raw) ? raw : path.resolve(profileDir, raw);
-      if (!(await fileExists(resolved))) {
-        conflicts.push(conflict(
-          'file-dep-missing', 'dependency', 'A file: dependency does not resolve',
-          { kind: 'user', ref: profile }, 'warn',
-          { claim: 'Resolves file: and link: specs without writing the host', status: 'verified', evidenceRef: ev.id },
-          { text: 'The missing target is visible before install', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
-          ['Does not repair the dependency'],
-          ['Whether the dependency is still needed'],
-          { forModel: 'Report the unresolved spec and the profile.', forUser: 'Fix the path or remove the dependency.' },
-          command, sampledAt, 'file-dep-missing:' + profile + ':' + dep
-        ));
-      }
+      if (!(await fileExists(resolved))) missingDeps.push({ ref: dep, detail: spec });
       const parts = path.dirname(path.normalize(raw)).split(path.sep);
-      if (parts.includes('archive') || parts.includes('Gravestone')) {
-        conflicts.push(conflict(
-          'file-dep-archive', 'dependency', 'A file: dependency points into an archive directory',
-          { kind: 'user', ref: profile }, 'warn',
-          { claim: 'Detects archive references in file: specs', status: 'verified', evidenceRef: ev.id },
-          { text: 'An active dependency on an archived object is visible', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
-          ['Does not decide whether the archive may be deleted'],
-          ['Whether the archive is still in use'],
-          { forModel: 'Report the archive reference and the profile.', forUser: 'Decide whether to keep or migrate the dependency.' },
-          command, sampledAt, 'file-dep-archive:' + profile + ':' + dep
-        ));
-      }
+      if (parts.includes('archive') || parts.includes('Gravestone')) archivedDeps.push({ ref: dep, detail: spec });
+    }
+    missingDeps.sort((a, b) => a.ref.localeCompare(b.ref));
+    archivedDeps.sort((a, b) => a.ref.localeCompare(b.ref));
+    if (missingDeps.length) {
+      conflicts.push(withAffected(conflict(
+        'file-dep-missing', 'dependency', 'A file: dependency does not resolve',
+        { kind: 'user', ref: profile }, 'warn',
+        { claim: 'Resolves file: and link: specs without writing the host', status: 'verified', evidenceRef: ev.id },
+        { text: 'The missing target is visible before install', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+        ['Does not repair the dependency'],
+        ['Whether the dependency is still needed'],
+        { forModel: 'Report the unresolved specs and the profile.', forUser: 'Fix the paths or remove the dependencies.' },
+        command, sampledAt, 'file-dep-missing:' + profile + ':' + missingDeps.map((d) => d.ref).join(',')
+      ), missingDeps));
+    }
+    if (archivedDeps.length) {
+      conflicts.push(withAffected(conflict(
+        'file-dep-archive', 'dependency', 'A file: dependency points into an archive directory',
+        { kind: 'user', ref: profile }, 'warn',
+        { claim: 'Detects archive references in file: specs', status: 'verified', evidenceRef: ev.id },
+        { text: 'An active dependency on an archived object is visible', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+        ['Does not decide whether the archive may be deleted'],
+        ['Whether the archive is still in use'],
+        { forModel: 'Report the archive references and the profile.', forUser: 'Decide whether to keep or migrate the dependencies.' },
+        command, sampledAt, 'file-dep-archive:' + profile + ':' + archivedDeps.map((d) => d.ref).join(',')
+      ), archivedDeps));
     }
 
     let entries = [];

@@ -31,6 +31,10 @@ The report records its own provenance: `detection.command` is the invocation abo
 
 Before sharing a report outside the machine, add `--redact`. It replaces the home in `detection.command` with `<DSH_HOME>`, because an exported report must not carry an absolute path.
 
+## Aggregation
+
+Conflicts are grouped per (id, profile): a profile with thirty broken dependencies yields one `file-dep-missing` conflict whose `affected` array lists every dependency and its spec. Grouping keeps large hosts to a readable report without losing per-item evidence.
+
 ## Conflict mapping
 
 | DSH observation | Conflict id |

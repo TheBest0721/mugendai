@@ -112,7 +112,9 @@ for (const seed of [1, 2, 3, 7, 11, 23, 42, 99, 1234, 31337]) {
       const ids = (id) => probe.json.conflicts.filter((c) => c.id === id);
       for (const profile of doc.json.dsh.profiles) {
         const missing = profile.localSpecs.filter((s) => !s.exists).length;
-        const reported = ids('file-dep-missing').filter((c) => c.owner.ref === profile.name).length;
+        const reported = ids('file-dep-missing')
+          .filter((c) => c.owner.ref === profile.name)
+          .reduce((sum, c) => sum + (Array.isArray(c.affected) ? c.affected.length : 1), 0);
         assert.equal(reported, missing, 'missing file: deps differ for ' + profile.name + ' (seed ' + seed + ')');
       }
 

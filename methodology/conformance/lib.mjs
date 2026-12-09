@@ -165,6 +165,16 @@ export function validateReport(report) {
     }
     if (conflict.mugendaiCapability && !evidenceIds.has(conflict.mugendaiCapability.evidenceRef)) errors.push(where + '.mugendaiCapability.evidenceRef is not in evidence');
     if (conflict.advantage && !evidenceIds.has(conflict.advantage.evidenceRef)) errors.push(where + '.advantage.evidenceRef is not in evidence');
+    if ('affected' in conflict) {
+      if (!Array.isArray(conflict.affected) || conflict.affected.length === 0) {
+        errors.push(where + '.affected must be a non-empty array');
+      } else {
+        for (const [index, item] of conflict.affected.entries()) {
+          if (!item || typeof item.ref !== 'string' || !item.ref) errors.push(where + '.affected[' + index + '].ref is required');
+          if (item && 'detail' in item && typeof item.detail !== 'string') errors.push(where + '.affected[' + index + '].detail must be a string');
+        }
+      }
+    }
     if (!Array.isArray(conflict.notClaimed) || conflict.notClaimed.length === 0) errors.push(where + '.notClaimed must be non-empty');
     if (!Array.isArray(conflict.unknowns) || conflict.unknowns.length === 0) errors.push(where + '.unknowns must be non-empty');
   }

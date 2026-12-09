@@ -58,6 +58,7 @@ Every conflict requires:
 - unknowns: what was not tested.
 - reversible: action, backupRef, rollbackCmd, blastRadius.
 - decision: forModel and forUser.
+- affected (optional): one entry per item the conflict covers, for aggregated conflicts. `ref` names the item (a dependency, a bundle) and `detail` keeps the observed value such as the file: spec. Aggregation must never drop the per-item refs.
 
 ## 6. Non-fabrication rules
 

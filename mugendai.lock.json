@@ -2,15 +2,15 @@
   "schema": "mugendai.lock/1",
   "manifestSchema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "hashes": {
     "bin/mugendai.mjs": "bb21530c64de25f6a4b0c9cc038c53bb7df98a225b1c10681167c967d8c73885",
     "lib/check.mjs": "d8eba188b798aac7f7d38adc7b1a49aaf7f0708cf0f2a0d7ad40b93d40ad0ecd",
     "lib/doctor.mjs": "3c9ad6ac2a886f664fadf3ce00f48170456080f8548b888189d0dff604ad8aa2",
     "lib/manifest.mjs": "695cb1eadda383fde1df6fb5058460055b301a49d9299250af9598b20860aefc",
-    "methodology/METHODOLOGY.md": "4fdcc5edb634764919dc4a75d4bf59c4115909d35375ae9c2f0020e89f4878d8",
+    "methodology/METHODOLOGY.md": "c79101c05e993e355b4923c6d3846a3042fb2220cd30964487e481cc19272ce5",
     "methodology/PORTING.md": "731a54034813ea4ecfbd25c780533db41e845f1793ad2bddd252897e15ee6a79",
-    "methodology/conformance/lib.mjs": "33010e14b7f3b4b005b5dc98556791b9f5dcd33baf4c81fe9a97dc296db62a62",
+    "methodology/conformance/lib.mjs": "b4006d8c97f89d8616723985762586c97405701861ea3cecfec6ec9200347357",
     "methodology/conformance/run.mjs": "922accf0d7fd3e1bbed54e5af680e48d4b926e9fcf1f76ad934396cdbc465dfd",
     "methodology/fixtures/toy-host/README.md": "64bb222e055c6718f2d5b47269ebd531efbaa8b3d4356f6f71563bf4d4a24d5c",
     "methodology/fixtures/toy-host/archive/old.tgz": "9ee156f0de791a353b07ac3e5b0a2e3352ccaeb9611b3627160411c5b0dcd99d",
@@ -18,7 +18,7 @@
     "methodology/fixtures/toy-host/host.json": "1da542b18e530beb15a554b9e0fb4a93630f1ebcf78e3beb59475677224c3709",
     "methodology/fixtures/toy-host/profiles/alpha/package.json": "a5b02b02542af3c60faa0d414724eb432ca71cd7568eef32f0438bdf13ef939f",
     "methodology/fixtures/toy-host/profiles/beta/package.json": "506eaba124d0d1d1c2362ecbd9019e32e339a209e693ccc4348ce8dbd901e717",
-    "methodology/spec/conflict-report.schema.json": "09e22f8d103ca128c9b4ccbe2088d515272a3fc507698cf2b48ed413b9311df5",
+    "methodology/spec/conflict-report.schema.json": "f8e76788a29aa6c9d6e9512d9294e6665bafd709b1f88ff48144d24ad5d466e1",
     "methodology/spec/evidence-levels.md": "613a69b326a4250271d8370aeb3a3ebcd17f26840158071047aca157ca63b1e4"
   }
 }
