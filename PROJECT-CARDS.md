@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F87,Q58,T9 -->
+<!-- deep-ptc:project-cards v1 next=R5,F87,Q58,T10 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -49,7 +49,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=8 updated=2026-12-10T16:45:13.042Z -->
+<!-- card id=tasks kind=tasks rev=9 updated=2026-12-10T16:46:55.075Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -59,3 +59,4 @@
 - **T6** [done] 判断截图里连续的 /deep-ptc-project、/deep-ptc-brief 空白卡片是不是 bug，并给出依据 — 确认截图中的空卡片是 Deep PTC 内部命令行的显示残留：会话日志有 51 条 deep-ptc-project/brief 命令（全部 success），插件本意隐藏、宿主仍渲染出空行。属 DSH/插件层的外观缺陷，不影响 Mugendai 数据；2.8.3 同代码未修。 (12/10)
 - **T7** [done] 继续 Mugendai 主线直到 08:00：核对 DSH 实际约定、推进 L2 证据与发布链路，发现问题即修复。 — 主线推进：官方文档核对成 docs/DSH-ASSUMPTIONS.md；修正 file-hash 证据语义；首次实现 profile/home patch 重复检测（修正了嵌套 id 误报）；如实标注 L2；发布 v0.6.0 与 v0.6.1，50 测试在 Node 22/24 与新克隆全绿。 (12/10)
 - **T8** [done] 读 Mugendai-Q23 证据与项目侧待办 handoff，接着推进；已跑通的不重做。 — 本轮完成：Q23 虚拟实例证据、项目卡回写、AGENTS 路径清理；历史重写（作者统一、路径清除，备份已留）并推送公有仓库；CI 22/24 全绿；最后补上 bundle 自身 dsh.bundle.patch 校验并发布 v0.6.2。 (12/11)
+- **T9** [done] 写好交接文档，便于开新对话继续 Mugendai。 — 交接文档已写入 D:\Zero\1\_analysis\handoff\Mugendai-v0.6.2-交接.md：当前状态、已完成、未完成、命令、备份恢复与口径。 (12/11)
