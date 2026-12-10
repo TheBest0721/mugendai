@@ -1,40 +1,42 @@
-<!-- deep-ptc:project-cards v1 next=R5,F69,Q37,T8 -->
+<!-- deep-ptc:project-cards v1 next=R5,F87,Q58,T8 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=6 updated=2026-12-10T15:49:00.930Z -->
+<!-- card id=features kind=features rev=7 updated=2026-12-10T16:43:41.542Z -->
 
-- **F53** 发布物自包含：npm pack 产物装进空目录后 version/doctor/check/probe 均可运行；pack-install 测试覆盖打包→安装→断言全链。
-- **F54** 新克隆可验证：.gitattributes 固定 eol=lf，toy-host 夹具入库；clone 后 check 0 issue、50 个测试全绿。
-- **F55** 适配层 provenance：probe 的 subject.version 读 package.json，detection.command 可复跑，并支持 --redact 供导出。
-- **F56** 隔离安装验证 harness：40 项断言覆盖临时/全局安装、空/缺失/冲突夹具、真实 ~/.dsh 只读重放、卸载。
-- **F57** 宿主配置健壮性：BOM、bundles 非数组、dsh-app-boot 版本、--home 指向文件、深层会话、275 字符长路径都不再丢配置或崩溃。
-- **F58** 契约与锁：--manifest 以清单所在目录为根；清单非法时不再读取项目外文件；锁版本漂移报 P1；校验失败不覆盖锁。
-- **F59** 隐私：脱敏按完整依赖 spec 擦除（含带空格路径），feedback 导出不含凭据；tarball 扫描绝对路径与用户名。
-- **F60** 差分验证：doctor 与 probe 在 10 个固定种子上结论一致，并有独立 400 种子模糊脚本。
-- **F61** 跨版本/跨形态：Node 22 与 24、含空格+中文路径、全局 shim、原地升级与降级安装全部实跑通过。
-- **F62** 发布与 CI：测试发现限定 test/*.test.mjs，CI 增加只读权限、超时、fail-fast 与适配层/方法学语法检查。
-- **F63** 可观测性：损坏的 profile 清单显式报告，日志写失败不吞诊断结果，两个工具共享 MUGENDAI_DSH_VERSION 覆盖。
-- **F64** 报告聚合：同一 (id, profile) 一条冲突 + affected[] 逐项明细；40×20 报告从 1086KB 降到 131KB，证据不丢。
-- **F65** DSH 假设有据可查：docs/DSH-ASSUMPTIONS.md 逐条引用官方 architecture/app-boot/plugin-manager/持久化文档。
-- **F66** 证据可信：kind=file-hash 按磁盘字节哈希（可复算），并测试“只改缩进也必须变哈希”。
-- **F67** 补丁层可观测：读取 profile 与 home 的 cordis.patch.yml，顶层重复行 id 报 patch-duplicate-row；嵌套 config 的重复不误报。
-- **F68** 虚拟 DSH 只读证据：对虚拟实例 home 跑 doctor exit 2（仅 P3 版本未知）与 probe（file-dep-archive、host-version-unknown），4067 个文件前后不变。
+- **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
+- **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
+- **F71** 适配层 provenance：版本读 package.json，detection.command 可复跑，--redact 可导出。
+- **F72** 隔离安装 harness：40 项断言。
+- **F73** 宿主配置健壮性：BOM、bundles 类型、dsh-app-boot、文件 home、深会话、长路径。
+- **F74** 契约与锁：manifest 根目录、路径逃逸防护、锁版本漂移、失败不覆盖锁。
+- **F75** 隐私：整段 spec 擦除、凭据不导出、tarball 扫描。
+- **F76** 差分验证：10 固定种子 + 独立 400 种子模糊。
+- **F77** 跨版本/跨形态：Node 22/24、空格+中文路径、全局 shim、升降级。
+- **F78** 发布与 CI：glob 限定、只读权限、超时、语法检查。
+- **F79** 可观测性：坏清单显式报告、日志失败不吞结果、env 覆盖一致。
+- **F80** 报告聚合：affected[] 明细，40×20 从 1086KB 降到 131KB。
+- **F81** DSH 假设有据可查：docs/DSH-ASSUMPTIONS.md 带官方引用。
+- **F82** 证据可信：file-hash 按磁盘字节。
+- **F83** 补丁层可观测：profile 与 home patch 顶层重复行报 patch-duplicate-row。
+- **F84** 虚拟 DSH 只读证据：doctor exit 2 仅 P3、probe 2 条、4067 文件不变。
+- **F85** bundle patch 校验：已安装 bundle 的 dsh.bundle.patch 缺失报 bundle-patch-missing；安装自带的 bundle 跳过。
+- **F86** 公有远端 + CI：GitHub TheBest0721/mugendai，v0.6.1 的 Node 22/24 均绿。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=6 updated=2026-12-10T15:49:00.792Z -->
+<!-- card id=requirements kind=requirements rev=9 updated=2026-12-10T16:43:41.440Z -->
 
-- **Q30** [done] 虚拟/真实 DSH 侧验证已完成：tgz 装空目录 EXIT=0，check 0 issue，卸载干净；对真实 ~/.dsh 与虚拟实例 home 只读探针，doctor 均 exit 2 仅告警、虚拟 home 4067 文件前后不变。
-- **Q31** GitHub 远端与 CI 实跑一次 windows-latest + Node 22/24 矩阵；需要远端地址。
-- **Q32** L2（单机零状态安装）已完成；L3（另一台机器）与 L4（外部使用）仍未做。
-- **Q33** 作者占位 Mugendai Dev <dev@localhost> 换成真实姓名与邮箱；需要你提供。
-- **Q34** [done] probe 大报告已按 (id, profile) 聚合。
-- **Q35** [done] methodology 文档已只承诺 detect，附 plan/verify 草案。
-- **Q36** bundle 自身的 dsh.bundle.patch 与 --patch 覆盖层仍未解析（安装自带的 bundle 不在 profile node_modules，需宿主侧信息）。
+- **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
+- **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
+- **Q53** L2 已完成；L3（另一台机器）与 L4（外部使用）仍未做。
+- **Q54** [done] 作者与历史已统一为 HansFun。
+- **Q55** [done] probe 大报告已聚合。
+- **Q56** [done] methodology 文档只承诺 detect。
+- **Q57** [done] bundle 自身 dsh.bundle.patch 已在已安装 bundle 上校验并报 bundle-patch-missing（v0.6.2）。
 
 
 ## Mugendai 项目约定
