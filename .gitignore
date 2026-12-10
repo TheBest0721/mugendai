@@ -5,5 +5,7 @@ node_modules/
 # The methodology's archive fixture is a deliberate .tgz: keep it in the repo.
 !methodology/fixtures/toy-host/archive/old.tgz
 _analysis/
+# Pasted evidence saved by the agent host; local, not part of the project.
+pastes/
 Thumbs.db
 .DS_Store
