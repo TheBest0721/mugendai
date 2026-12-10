@@ -39,6 +39,29 @@ function runNode(script, args, opts = {}) {
 
 const pkg = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8'));
 
+// A username is only a leak when it sits inside a path. On CI the account is
+// "runner", an ordinary English word that appears in the shipped docs, so a
+// substring test fails on a clean package; "/home/runner/.dsh" and
+// "C:\Users\runner\..." still match.
+const usernameInPath = (text, username) => {
+  if (!username) return false;
+  const quoted = username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(?:^|[\\\\/])' + quoted + '(?=$|[\\\\/])', 'i').test(text);
+};
+
+// Home-directory and drive-letter prefixes leak whoever built the tarball, and
+// unlike the account name they stay meaningful when someone else runs the tests.
+const WINDOWS_ABSOLUTE = /[A-Za-z]:\\[A-Za-z0-9_. -]{2,}\\/;
+const HOME_PATH = /(?<![\w:/])\/(?:home|Users)\/[^/\s"']+/;
+
+function findLeaks(text, username) {
+  const labels = [];
+  if (WINDOWS_ABSOLUTE.test(text)) labels.push('absolute path');
+  if (HOME_PATH.test(text)) labels.push('home path');
+  if (usernameInPath(text, username)) labels.push('username');
+  return labels;
+}
+
 test('published tarball is self-contained', async (t) => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'mgd-pack-'));
   const home = path.join(tmp, 'home');
@@ -85,10 +108,10 @@ test('published tarball is self-contained', async (t) => {
         if (entry.isDirectory()) { walk(next); continue; }
         if (entry.name.endsWith('.tgz')) continue;
         const text = readFileSync(next, 'utf8');
-        // A real absolute path has at least two segments; a lone "d:\s" in source
-        // (a regex escape) must not be mistaken for one.
-        if (/[A-Za-z]:\\[A-Za-z0-9_. -]{2,}\\/.test(text)) offenders.push(path.relative(installed, next) + ' (absolute path)');
-        if (text.includes(os.userInfo().username)) offenders.push(path.relative(installed, next) + ' (username)');
+        // A lone "d:\s" in source is a regex escape, not a path; findLeaks accepts
+        // a drive letter only when it is followed by two or more path characters.
+        const labels = findLeaks(text, os.userInfo().username);
+        if (labels.length) offenders.push(path.relative(installed, next) + ' (' + labels.join(', ') + ')');
       }
     };
     walk(installed);
@@ -141,4 +164,13 @@ test('published tarball is self-contained', async (t) => {
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
+});
+
+test('the leak scan tells a path segment from an ordinary word', () => {
+  // "runner" is the GitHub Actions account name and an English word in the docs.
+  assert.deepEqual(findLeaks('the conformance runner calls the adapter', 'runner'), []);
+  assert.deepEqual(findLeaks('/home/runner/.dsh/profiles', 'runner'), ['home path', 'username']);
+  assert.deepEqual(findLeaks('C:\\Users\\runner\\AppData', 'runner'), ['absolute path', 'username']);
+  assert.deepEqual(findLeaks('see https://example.com/home/docs', 'runner'), []);
+  assert.deepEqual(findLeaks('D:\\work\\mugendai\\test', 'runner'), ['absolute path']);
 });
