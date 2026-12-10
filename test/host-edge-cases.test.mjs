@@ -128,6 +128,54 @@ test('a duplicated row in the home patch is reported against the home', async ()
   }
 });
 
+test('a row declared by two patch layers is reported with the layer order', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'profiles', 'alpha', 'cordis.patch.yml'), '- id: ui-chat\n  disabled: false\n');
+    await put(path.join(home, 'cordis.patch.yml'), '- id: ui-chat\n  disabled: true\n');
+
+    const report = await runProbe(home);
+    const replaced = report.conflicts.filter((c) => c.id === 'patch-row-replaced');
+    assert.equal(replaced.length, 1);
+    assert.deepEqual(replaced[0].affected.map((a) => a.ref), ['ui-chat']);
+    assert.match(replaced[0].affected[0].detail, /profile\/alpha -> home/);
+    assert.deepEqual(validateReport(report), []);
+
+    const overlay = path.join(home, 'overlay.yml');
+    await writeFile(overlay, '- id: ui-chat\n  disabled: maybe\n');
+    const withOverlay = await runProbe(home, ['--patch', overlay]);
+    const rows = withOverlay.conflicts.filter((c) => c.id === 'patch-row-replaced');
+    assert.equal(rows.length, 1);
+    assert.match(rows[0].affected[0].detail, /profile\/alpha -> home -> overlay\/overlay\.yml/);
+    assert.deepEqual(validateReport(withOverlay), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a duplicate row inside a --patch overlay is reported against the overlay', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    const overlay = path.join(home, 'dup.yml');
+    await writeFile(overlay, '- id: twice\n- id: twice\n');
+    const report = await runProbe(home, ['--patch', overlay]);
+    const dup = report.conflicts.filter((c) => c.id === 'patch-duplicate-row');
+    assert.equal(dup.length, 1);
+    assert.equal(dup[0].owner.ref, 'overlay/dup.yml');
+    assert.deepEqual(dup[0].affected.map((a) => a.ref), ['twice']);
+    assert.ok(report.evidence.some((e) => e.ref === 'overlay/dup.yml' && e.kind === 'file-hash'));
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('an installed bundle with a missing patch file is reported', async () => {
   const home = await scratch();
   try {

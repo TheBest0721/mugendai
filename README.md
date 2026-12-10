@@ -66,4 +66,4 @@ Implementation status: the reference implementation performs detection and repor
 
 ## DSH adapter
 
-adapters/dsh is an optional read-only probe. It reads profiles, bundles, file: dependencies, sessions and profile backups; it does not install, write a profile or load JavaScript hooks. Run node adapters/dsh/probe.mjs --home <DSH_HOME>. The adapter is disposable: deleting it must not change the methodology conformance result.
+adapters/dsh is an optional read-only probe. It reads profiles, bundles, file: dependencies, patch row ids, sessions and profile backups; it does not install, write a profile or load JavaScript hooks. Run node adapters/dsh/probe.mjs --home <DSH_HOME> [--patch <file>]. The adapter is disposable: deleting it must not change the methodology conformance result.

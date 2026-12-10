@@ -89,6 +89,9 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   const command = opts.command || ('node adapters/dsh/probe.mjs --home ' + path.relative(process.cwd(), home));
   const evidence = [];
   const conflicts = [];
+  // Patch layers in application order; row ids are the only part we can compare
+  // without a YAML parser.
+  const layers = [];
   const hostEvidence = evidenceFor('E-host', 'host', JSON.stringify({ home }), sampledAt);
   evidence.push(hostEvidence);
 
@@ -163,6 +166,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       const patchEv = evidenceFor('E-patch-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchText, sampledAt, 'file-hash');
       evidence.push(patchEv);
       const rowCounts = topLevelPatchRows(patchText);
+      if (rowCounts.size) layers.push({ label: 'profile/' + profile, rows: rowCounts, evidenceId: patchEv.id });
       const duplicatedRows = [...rowCounts.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
       if (duplicatedRows.length) {
         conflicts.push(withAffected(conflict(
@@ -299,6 +303,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     const homePatchEv = evidenceFor('E-patch-home', 'cordis.patch.yml', homePatchText, sampledAt, 'file-hash');
     evidence.push(homePatchEv);
     const homeRows = topLevelPatchRows(homePatchText);
+    if (homeRows.size) layers.push({ label: 'home', rows: homeRows, evidenceId: homePatchEv.id });
     const homeDupes = [...homeRows.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
     if (homeDupes.length) {
       conflicts.push(withAffected(conflict(
@@ -312,6 +317,51 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
         command, sampledAt, 'patch-duplicate-row:home:' + homeDupes.join(',')
       ), homeDupes.map((id) => ({ ref: id, detail: 'declared ' + homeRows.get(id) + ' times' }))));
     }
+  }
+
+  // A --patch overlay applies after the profile and home layers, so a row it declares
+  // replaces that row silently. The probe can only see overlays the caller names.
+  (opts.patches || []).forEach((patch, index) => {
+    const label = 'overlay/' + (patch.file ? path.basename(patch.file) : index + 1);
+    const overlayEv = evidenceFor('E-patch-overlay-' + index, label, patch.text, sampledAt, 'file-hash');
+    evidence.push(overlayEv);
+    const rows = topLevelPatchRows(patch.text);
+    const dupes = [...rows.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
+    if (dupes.length) {
+      conflicts.push(withAffected(conflict(
+        'patch-duplicate-row', 'patch', 'A patch row id is declared more than once in one --patch overlay',
+        { kind: 'user', ref: label }, 'warn',
+        { claim: 'Counts patch row ids without interpreting the patch', status: 'verified', evidenceRef: overlayEv.id },
+        { text: 'A silently shadowed row is visible before it changes behaviour', scope: 'read-only probe', evidenceRef: overlayEv.id, comparable: false },
+        ['Does not decide which declaration wins', 'Does not parse the patch body'],
+        ['Whether the later declaration is intentional'],
+        { forModel: 'Report the duplicated row ids in the overlay; do not pick a winner.', forUser: 'Merge the declarations or remove the shadowed one.' },
+        command, sampledAt, 'patch-duplicate-row:' + label + ':' + dupes.join(',')
+      ), dupes.map((id) => ({ ref: id, detail: 'declared ' + rows.get(id) + ' times' }))));
+    }
+    if (rows.size) layers.push({ label, rows, evidenceId: overlayEv.id });
+  });
+
+  const rowLayers = new Map();
+  for (const layer of layers) {
+    for (const id of layer.rows.keys()) {
+      if (!rowLayers.has(id)) rowLayers.set(id, []);
+      rowLayers.get(id).push(layer.label);
+    }
+  }
+  const replaced = [...rowLayers.entries()].filter(([, refs]) => refs.length > 1).sort((a, b) => a[0].localeCompare(b[0]));
+  if (replaced.length) {
+    const lastLayer = layers[layers.length - 1];
+    conflicts.push(withAffected(conflict(
+      'patch-row-replaced', 'patch', 'A later patch layer declares a row id that an earlier layer already defines',
+      { kind: 'user', ref: 'patch-layers' }, 'info',
+      { claim: 'Lists row ids per layer in application order without parsing values', status: 'verified', evidenceRef: lastLayer.evidenceId },
+      { text: 'A silent cross-layer replacement is visible before the host boots', scope: 'read-only probe', evidenceRef: lastLayer.evidenceId, comparable: false },
+      ['Does not parse row values', 'Does not see bundle patch rows'],
+      ['Whether the replacement is intentional'],
+      { forModel: 'Report the row id and its layers in order; do not judge intent.', forUser: 'Confirm the later layer should replace the earlier declaration.' },
+      command, sampledAt, 'patch-row-replaced:' + replaced.map(([id]) => id).join(',')
+    ), replaced.map(([id, refs]) => ({ ref: id, detail: 'declared in ' + refs.join(' -> ') }))));
   }
 
   const sessionFiles = await walkFiles(path.join(home, 'sessions'));

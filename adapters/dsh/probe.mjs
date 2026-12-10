@@ -7,11 +7,25 @@ const homeIndex = args.indexOf('--home');
 const homeArg = homeIndex >= 0 && args[homeIndex + 1] ? args[homeIndex + 1] : null;
 const home = homeArg ? path.resolve(homeArg) : undefined;
 const redactHome = args.includes('--redact');
+
+// A --patch overlay belongs to one invocation, so the host cannot tell us about it
+// afterwards: the caller passes the same files it passes to dsh. Repeatable.
+const patches = [];
+for (let index = 0; index < args.length; index++) {
+  if (args[index] !== '--patch') continue;
+  const file = args[index + 1];
+  if (!file) { console.error('mugendai: --patch needs a file'); process.exit(64); }
+  let text;
+  try { text = readFileSync(file, 'utf8'); } catch { console.error('mugendai: cannot read --patch file: ' + file); process.exit(64); }
+  patches.push({ file, text });
+}
+
 const version = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 // Evidence must name a command the reader can re-run: the adapter path is documented as
 // relative to the package root, and the home is echoed exactly as given (or the env default).
-// --redact replaces it with a placeholder, because an exported report must not carry
+// --redact replaces the paths with placeholders, because an exported report must not carry
 // an absolute path (METHODOLOGY section 3, step 7).
-const command = 'node adapters/dsh/probe.mjs --home ' + (redactHome ? '<DSH_HOME>' : (homeArg || '$DSH_HOME'));
-const report = await detectDshConflicts(home, { sampledAt: new Date().toISOString(), version, command });
+const patchFlags = patches.map((patch) => ' --patch ' + (redactHome ? '<PATCH>' : patch.file)).join('');
+const command = 'node adapters/dsh/probe.mjs --home ' + (redactHome ? '<DSH_HOME>' : (homeArg || '$DSH_HOME')) + patchFlags;
+const report = await detectDshConflicts(home, { sampledAt: new Date().toISOString(), version, command, patches });
 console.log(JSON.stringify(report, null, 2));

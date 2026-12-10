@@ -8,20 +8,25 @@ This adapter maps the DSH host layout to the host-agnostic methodology. It does 
 
 - profiles/*/package.json: bundles, dependencies and file: / link: specs.
 - profiles/*/node_modules/@deepseek-ai/dsh/package.json: host version, if present.
+- profiles/*/cordis.patch.yml and the home cordis.patch.yml: row ids, hashed.
+- --patch <file> overlays named on the command line (repeatable): row ids, hashed.
 - sessions/**: presence of .jsonl.zstd session files.
 - profiles/*/*.bak*: profile backups.
 
 ## What it does not do
 
-- No patch parsing, no plugin activation, no install, no network.
+- No YAML value parsing: patch rows are compared by id only, so a row replaced with a surprising value is still invisible.
+- No plugin activation, no install, no network.
 - No credentials, no session bodies.
 - No writes to the host.
 
 ## Run
 
-    node adapters/dsh/probe.mjs --home <DSH_HOME>
+    node adapters/dsh/probe.mjs --home <DSH_HOME> [--patch <file> ...]
 
 Without --home it uses DSH_HOME, then the user home .dsh. The output is a mugendai.conflict-report/1 document.
+
+A --patch overlay belongs to one dsh invocation, so the probe cannot discover it afterwards: pass the same files you pass to dsh, in the same order. Row ids are compared across layers (profile patch, home patch, then each overlay); a later layer replaces a row from an earlier one.
 
 The same file ships inside the published tarball, and it runs unchanged from an installed copy:
 
@@ -41,7 +46,8 @@ Conflicts are grouped per (id, profile): a profile with thirty broken dependenci
 | --- | --- |
 | host version absent | host-version-unknown |
 | profile package.json unreadable | profile-manifest-unreadable |
-| patch row id declared twice (profile or home patch) | patch-duplicate-row |
+| patch row id declared twice in one layer (profile, home or --patch) | patch-duplicate-row |
+| a row id declared by more than one patch layer (later one wins) | patch-row-replaced |
 | an installed bundle declares a missing patch file | bundle-patch-missing |
 | same bundle name in two profiles | bundle-duplicate |
 | file: / link: target missing | file-dep-missing |
