@@ -42,7 +42,9 @@ test('the methodology exports only the implemented surface', async () => {
   assert.deepEqual(Object.keys(await import('../methodology/conformance/lib.mjs')).sort(), [
     'METHODOLOGY_VERSION',
     'detectConflicts',
+    'plan',
     'validateReport',
+    'verify',
   ], 'adding plan/verify means updating PORTING and this test together');
 });
 

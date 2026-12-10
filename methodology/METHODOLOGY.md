@@ -20,7 +20,7 @@ A deployment can fail in ways the installer never sees: a path that only exists 
 
 ## 3. Procedure
 
-> Implementation status: the reference implementation performs steps 1, 2 and 7 (detect, classify, export). Steps 3–6 (plan, dry-run, apply, verify) are specified here but not implemented yet; see PORTING §2.2 and §2.3 for the intended contracts. Do not present a specified step as an available one.
+> Implementation status: the reference implementation performs steps 1, 2, 3 (dry-run plan), 6 (verify) and 7 (export). Step 4 is the plan's dry-run form; step 5 (apply) is specified but not implemented. See PORTING §2.2 and §2.3. Do not present a specified step as an available one.
 
 1. Probe: read-only. Record host version or unknown, profiles, bundles, dependency specs, state directories, session format, and the observed patch layout.
 2. Classify: map observations to the conflict classes in section 4. Do not infer a conflict without an observation.

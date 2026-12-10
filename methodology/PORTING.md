@@ -15,7 +15,7 @@ Status: trial | License: CC BY 4.0
 
 ## 2. What to implement
 
-The reference implementation implements one function today. `plan` and `verify` are specified below but **not implemented**; do not claim them.
+The reference implementation implements `detect`, `plan` (dry-run only) and `verify`. `apply` (methodology step 5) is still specified but not implemented; do not claim it.
 
 ### 2.1 detect(env) — implemented
 
@@ -23,7 +23,7 @@ Read-only observations. Return host version or unknown, profiles, bundles, depen
 
 Prefer declarative probes over executable hooks. A probe is data: an id, a path, an assertion. Do not load arbitrary JavaScript from third parties.
 
-### 2.2 plan(env) — draft, not implemented
+### 2.2 plan(env) — implemented (dry-run only)
 
 Input: a detection report and the host root. Output: a `mugendai.plan/1` document.
 
@@ -48,7 +48,16 @@ Input: a detection report and the host root. Output: a `mugendai.plan/1` documen
 
 Rules: no action without a conflict that justifies it; every action carries a rollback; the plan is rendered before anything is applied; an unknown stays unknown instead of becoming a guessed action.
 
-### 2.3 verify(env) — draft, not implemented
+The reference implementation maps conflicts like this:
+
+| Conflict | kind | target |
+| --- | --- | --- |
+| patch-duplicate-row | config-only | the patch file the conflict names (`profiles/<owner>/cordis.patch.yml`, or `cordis.patch.yml` for the home) |
+| every other conflict | none | null, with a `reason` that says why nothing is automated |
+
+Two decisions the draft left open: `afterSha256` stays null when the result is unknown (a guessed hash would be a lie), and a conflict without a defined reversible fix becomes a `none` action instead of being dropped, so the plan still accounts for it. `apply` is not implemented: a plan is always `dryRun: true`.
+
+### 2.3 verify(env) — implemented
 
 Input: the plan and the before/after detection reports. Output: a `mugendai.verify/1` document.
 
@@ -60,6 +69,8 @@ Input: the plan and the before/after detection reports. Output: a `mugendai.veri
     }
 
 Rules: verify never writes; a failed comparison is evidence with a reason, not an exception.
+
+The reference implementation compares the evidence refs the plan touches. Comparisons outside the plan are marked `expected: false`. `pass` is true only when every planned target changed and nothing outside the plan changed; schema problems and failed comparisons are evidence entries, never exceptions.
 
 ## 3. Provide a fixture
 

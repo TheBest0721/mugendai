@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { detectConflicts, validateReport } from './lib.mjs';
+import { detectConflicts, validateReport, plan } from './lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -21,4 +21,4 @@ if (missing.length || extra.length) {
   console.error('conflict set mismatch; missing=' + JSON.stringify(missing) + ' extra=' + JSON.stringify(extra));
   process.exit(1);
 }
-console.log(JSON.stringify(report, null, 2));
+console.log(JSON.stringify(args.includes('--plan') ? plan(report) : report, null, 2));

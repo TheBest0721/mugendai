@@ -62,7 +62,7 @@ Code: MIT. Methodology docs: CC BY 4.0. Schemas and fixtures: MIT. See LICENSES.
 
 The host-agnostic method, conflict schema, toy-host fixture and conformance runner live in methodology/. Start with methodology/METHODOLOGY.md; porting notes are in methodology/PORTING.md. The methodology does not import the kernel or any adapter.
 
-Implementation status: the reference implementation performs detection and report validation only. `plan` and `verify` are specified as drafts in methodology/PORTING.md §2.2–2.3 and are not available yet.
+Implementation status: the reference implementation performs detection, report validation, a dry-run `plan` and a read-only `verify` (methodology/PORTING.md §2.2–2.3). `apply` is specified but not implemented.
 
 ## DSH adapter
 

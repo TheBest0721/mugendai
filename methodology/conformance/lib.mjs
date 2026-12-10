@@ -180,3 +180,117 @@ export function validateReport(report) {
   }
   return errors;
 }
+
+const PLAN_SCHEMA = 'mugendai.plan/1';
+const VERIFY_SCHEMA = 'mugendai.verify/1';
+
+// The patch layer a conflict points at, as a host-relative path. The adapter names
+// the owner; home is the only owner without a profile directory.
+function patchTargetFor(conflict) {
+  const owner = conflict.owner && conflict.owner.ref;
+  if (owner === 'home') return 'cordis.patch.yml';
+  if (typeof owner === 'string' && owner) return 'profiles/' + owner + '/cordis.patch.yml';
+  return null;
+}
+
+function reasonFor(conflict) {
+  switch (conflict.id) {
+    case 'file-dep-missing': return 'A path must be fixed by the host owner; the plan cannot invent one.';
+    case 'file-dep-archive': return 'Whether the archive is still in use is unknown; the plan does not move files.';
+    case 'bundle-duplicate': return 'Which duplicate entry should win is unknown; the plan does not pick one.';
+    case 'bundle-patch-missing': return 'The missing patch file belongs to the bundle; reinstall the bundle instead of writing a guessed file.';
+    case 'profile-manifest-unreadable': return 'A corrupt manifest must be repaired by its owner; the plan does not rewrite it.';
+    case 'host-home-missing': return 'A missing host is not created by a probe.';
+    case 'host-version-unknown': return 'An unknown version stays unknown; the plan does not guess one.';
+    case 'session-compressed': return 'Sessions are read-only input; the plan does not decompress them.';
+    case 'profile-backup': return 'Backups are the owner\'s data; the plan does not delete them.';
+    default: return 'No reversible action is defined for this conflict.';
+  }
+}
+
+function plannedAction(conflict, report, index) {
+  const id = 'plan:' + conflict.id + ':' + (conflict.owner && conflict.owner.ref ? conflict.owner.ref : index);
+  if (conflict.id === 'patch-duplicate-row') {
+    const target = patchTargetFor(conflict);
+    const evidence = (report.evidence || []).find((entry) => entry.ref === target);
+    return {
+      id,
+      kind: 'config-only',
+      target,
+      beforeSha256: evidence ? evidence.sha256 : null,
+      afterSha256: null,
+      backupRef: target + '.mugendai.bak',
+      rollbackCmd: 'restore ' + target + '.mugendai.bak -> ' + target,
+      blastRadius: conflict.owner && conflict.owner.ref === 'home' ? 'host' : 'profile',
+      dryRun: true,
+    };
+  }
+  return {
+    id,
+    kind: 'none',
+    target: null,
+    beforeSha256: null,
+    afterSha256: null,
+    backupRef: null,
+    rollbackCmd: null,
+    blastRadius: 'read-only',
+    dryRun: true,
+    reason: reasonFor(conflict),
+  };
+}
+
+// plan turns a validated conflict report into dry-run actions. It never writes and
+// never invents a change: a conflict without a defined reversible fix becomes a
+// "none" action that says why.
+export function plan(report, opts = {}) {
+  const errors = validateReport(report);
+  if (errors.length) throw new Error('plan needs a valid conflict report: ' + errors.join('; '));
+  const actions = (report.conflicts || []).map((conflict, index) => plannedAction(conflict, report, index));
+  return {
+    schema: PLAN_SCHEMA,
+    generatedAt: opts.generatedAt || nowIso(),
+    subject: report.subject,
+    actions,
+  };
+}
+
+// verify compares the evidence a plan touches, before and after. It is a pure
+// function: a failed comparison becomes evidence with a reason, never an exception.
+export function verify(planDoc, before, after) {
+  const evidence = [];
+  const comparisons = [];
+  const check = [];
+  if (!planDoc || planDoc.schema !== PLAN_SCHEMA) check.push('plan schema must be ' + PLAN_SCHEMA);
+  if (!before || before.schema !== 'mugendai.conflict-report/1') check.push('before report schema must be mugendai.conflict-report/1');
+  if (!after || after.schema !== 'mugendai.conflict-report/1') check.push('after report schema must be mugendai.conflict-report/1');
+  if (!check.length) {
+    check.push(...validateReport(before).map((error) => 'before: ' + error));
+    check.push(...validateReport(after).map((error) => 'after: ' + error));
+  }
+  for (const reason of check) evidence.push({ kind: 'schema', reason });
+
+  const beforeByRef = new Map(((before && before.evidence) || []).map((entry) => [entry.ref, entry.sha256]));
+  const afterByRef = new Map(((after && after.evidence) || []).map((entry) => [entry.ref, entry.sha256]));
+  const actions = (planDoc && Array.isArray(planDoc.actions)) ? planDoc.actions : [];
+  const planned = new Set(actions.filter((action) => action && action.kind !== 'none' && action.target).map((action) => action.target));
+
+  for (const target of planned) {
+    const beforeSha = beforeByRef.has(target) ? beforeByRef.get(target) : null;
+    const afterSha = afterByRef.has(target) ? afterByRef.get(target) : null;
+    const changed = beforeSha !== afterSha;
+    comparisons.push({ ref: target, beforeSha256: beforeSha, afterSha256: afterSha, changed, expected: true });
+    if (!changed) evidence.push({ kind: 'comparison', ref: target, reason: 'the planned change did not happen' });
+  }
+
+  for (const [ref, afterSha] of afterByRef) {
+    if (planned.has(ref)) continue;
+    const beforeSha = beforeByRef.has(ref) ? beforeByRef.get(ref) : null;
+    if (beforeSha === afterSha) continue;
+    comparisons.push({ ref, beforeSha256: beforeSha, afterSha256: afterSha, changed: true, expected: false });
+    evidence.push({ kind: 'comparison', ref, reason: 'changed outside the plan' });
+  }
+
+  const failed = evidence.length > 0;
+  return { schema: VERIFY_SCHEMA, pass: !failed, comparisons, evidence };
+}
+
