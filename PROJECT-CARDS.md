@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F87,Q58,T10 -->
+<!-- deep-ptc:project-cards v1 next=R5,F88,Q58,T10 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=7 updated=2026-12-10T16:43:41.542Z -->
+<!-- card id=features kind=features rev=8 updated=2026-12-10T17:00:17.057Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -25,14 +25,15 @@
 - **F84** 虚拟 DSH 只读证据：doctor exit 2 仅 P3、probe 2 条、4067 文件不变。
 - **F85** bundle patch 校验：已安装 bundle 的 dsh.bundle.patch 缺失报 bundle-patch-missing；安装自带的 bundle 跳过。
 - **F86** 公有远端 + CI：GitHub TheBest0721/mugendai，v0.6.1 的 Node 22/24 均绿。
+- **F87** 跨平台 CI：ubuntu-latest 与 windows-latest × Node 22/24 全绿；L3 证据落盘 docs/L3-EVIDENCE.md；修复 GitHub runner 用户名 'runner' 造成的 pack-install 误报。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=9 updated=2026-12-10T16:43:41.440Z -->
+<!-- card id=requirements kind=requirements rev=10 updated=2026-12-10T17:00:19.942Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
-- **Q53** L2 已完成；L3（另一台机器）与 L4（外部使用）仍未做。
+- **Q53** L2、L3 已完成：L3 为 Ubuntu/Windows × Node 22/24 全绿（run 48599302405），证据见 docs/L3-EVIDENCE.md；L4（外部使用）仍未做。
 - **Q54** [done] 作者与历史已统一为 HansFun。
 - **Q55** [done] probe 大报告已聚合。
 - **Q56** [done] methodology 文档只承诺 detect。
@@ -59,4 +60,4 @@
 - **T6** [done] 判断截图里连续的 /deep-ptc-project、/deep-ptc-brief 空白卡片是不是 bug，并给出依据 — 确认截图中的空卡片是 Deep PTC 内部命令行的显示残留：会话日志有 51 条 deep-ptc-project/brief 命令（全部 success），插件本意隐藏、宿主仍渲染出空行。属 DSH/插件层的外观缺陷，不影响 Mugendai 数据；2.8.3 同代码未修。 (12/10)
 - **T7** [done] 继续 Mugendai 主线直到 08:00：核对 DSH 实际约定、推进 L2 证据与发布链路，发现问题即修复。 — 主线推进：官方文档核对成 docs/DSH-ASSUMPTIONS.md；修正 file-hash 证据语义；首次实现 profile/home patch 重复检测（修正了嵌套 id 误报）；如实标注 L2；发布 v0.6.0 与 v0.6.1，50 测试在 Node 22/24 与新克隆全绿。 (12/10)
 - **T8** [done] 读 Mugendai-Q23 证据与项目侧待办 handoff，接着推进；已跑通的不重做。 — 本轮完成：Q23 虚拟实例证据、项目卡回写、AGENTS 路径清理；历史重写（作者统一、路径清除，备份已留）并推送公有仓库；CI 22/24 全绿；最后补上 bundle 自身 dsh.bundle.patch 校验并发布 v0.6.2。 (12/11)
-- **T9** [done] 写好交接文档，便于开新对话继续 Mugendai。 — 交接文档已写入 D:\Zero\1\_analysis\handoff\Mugendai-v0.6.2-交接.md：当前状态、已完成、未完成、命令、备份恢复与口径。 (12/11)
+- **T9** [done] 写好交接文档，便于开新对话继续 Mugendai。 — 交接文档已写入系统层工作区的 handoff/ 下（Mugendai-v0.6.2-交接.md）：当前状态、已完成、未完成、命令、备份恢复与口径。 (12/11)
