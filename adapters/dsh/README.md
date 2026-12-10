@@ -42,6 +42,7 @@ Conflicts are grouped per (id, profile): a profile with thirty broken dependenci
 | host version absent | host-version-unknown |
 | profile package.json unreadable | profile-manifest-unreadable |
 | patch row id declared twice (profile or home patch) | patch-duplicate-row |
+| an installed bundle declares a missing patch file | bundle-patch-missing |
 | same bundle name in two profiles | bundle-duplicate |
 | file: / link: target missing | file-dep-missing |
 | file: target under archive/ or Gravestone/ | file-dep-archive |

@@ -202,6 +202,39 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       ), duplicated.map((name) => ({ ref: name, detail: 'listed ' + bundleCounts.get(name) + ' times' }))));
     }
 
+    // A bundle's own patch declaration, checked only for bundles actually installed
+    // in this profile. Installation-provided bundles (dsh-base, dsh-web-app) are not
+    // in the profile's node_modules; they are skipped rather than reported.
+    const missingBundlePatches = [];
+    for (const name of [...new Set(bundles.map((bundle) => String(bundle)))].sort()) {
+      const bundleDir = path.join(profileDir, 'node_modules', ...name.split('/'));
+      let bundleText = null;
+      try { bundleText = await readFile(path.join(bundleDir, 'package.json'), 'utf8'); } catch { bundleText = null; }
+      if (bundleText === null) continue;
+      let bundlePkg = null;
+      try { bundlePkg = JSON.parse(stripBom(bundleText)); } catch { continue; }
+      const declared = bundlePkg?.dsh?.bundle?.patch;
+      if (declared === undefined) continue;
+      const patchFiles = (Array.isArray(declared) ? declared : [declared]).filter((file) => typeof file === 'string');
+      const missing = [];
+      for (const file of patchFiles) {
+        if (!(await fileExists(path.join(bundleDir, file)))) missing.push(file);
+      }
+      if (missing.length) missingBundlePatches.push({ ref: name, detail: missing.join(', ') });
+    }
+    if (missingBundlePatches.length) {
+      conflicts.push(withAffected(conflict(
+        'bundle-patch-missing', 'patch', 'A bundle declares a patch file that does not exist',
+        { kind: 'user', ref: profile }, 'warn',
+        { claim: 'Resolves dsh.bundle.patch only for bundles installed in the profile', status: 'verified', evidenceRef: ev.id },
+        { text: 'A broken bundle layer is visible before the host boots', scope: 'read-only probe', evidenceRef: ev.id, comparable: false },
+        ['Does not load or apply the patch', 'Skips bundles the installation provides'],
+        ['Whether the bundle is still meant to be installed'],
+        { forModel: 'Report the bundle and the missing patch files.', forUser: 'Reinstall the bundle or restore the patch file.' },
+        command, sampledAt, 'bundle-patch-missing:' + profile + ':' + missingBundlePatches.map((entry) => entry.ref).join(',')
+      ), missingBundlePatches));
+    }
+
     const missingDeps = [];
     const archivedDeps = [];
     for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {

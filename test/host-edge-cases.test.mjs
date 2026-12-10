@@ -128,6 +128,34 @@ test('a duplicated row in the home patch is reported against the home', async ()
   }
 });
 
+test('an installed bundle with a missing patch file is reported', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: ['local-bundle', 'ghost-bundle'] } },
+    }));
+    const bundleDir = path.join(home, 'profiles', 'alpha', 'node_modules', 'local-bundle');
+    await put(path.join(bundleDir, 'package.json'), JSON.stringify({
+      name: 'local-bundle', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }));
+    await put(path.join(bundleDir, 'cordis.patch.yml'), '- id: local-row\n');
+
+    const healthy = await runProbe(home);
+    assert.ok(!healthy.conflicts.some((c) => c.id === 'bundle-patch-missing'), 'a resolvable bundle must stay quiet');
+
+    await rm(path.join(bundleDir, 'cordis.patch.yml'));
+    const broken = await runProbe(home);
+    const found = broken.conflicts.filter((c) => c.id === 'bundle-patch-missing');
+    assert.equal(found.length, 1);
+    assert.deepEqual(found[0].affected.map((a) => a.ref), ['local-bundle']);
+    assert.match(found[0].affected[0].detail, /cordis\.patch\.yml/);
+    assert.ok(!found[0].affected.some((a) => a.ref === 'ghost-bundle'), 'an absent bundle is installation-provided, not a conflict');
+    assert.deepEqual(validateReport(broken), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a corrupt profile manifest is reported, not silently skipped', async () => {
   const home = await scratch();
   try {
