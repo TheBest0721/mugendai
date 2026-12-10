@@ -34,6 +34,10 @@ npm install --prefix <tmp>/mgd ./mugendai-*.tgz
 node <tmp>/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
 ```
 
+## 验证
+
+`.github/workflows/ci.yml` 在 Ubuntu 与 Windows 上各跑 Node 22 和 24：语法检查、版本一致性、`check`、全部测试，以及 tarball 装进空目录后的安装链，全部跑在同一个提交上。第二台机器（GitHub runner）的证据与边界见 [docs/L3-EVIDENCE.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L3-EVIDENCE.md)。
+
 ## 它读什么、不读什么
 
 只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。

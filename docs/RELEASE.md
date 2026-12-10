@@ -1,6 +1,6 @@
 # Release runbook
 
-This is the only supported release path. It assumes a local Windows checkout and Git Bash or PowerShell.
+This is the only supported release path. It assumes a local checkout on Windows or Linux; the shell steps work in PowerShell, Git Bash or /bin/sh. CI runs the same checks on ubuntu-latest, so a Windows-only pass is no longer enough (docs/L3-EVIDENCE.md).
 
 ## Preconditions
 
