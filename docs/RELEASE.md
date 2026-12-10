@@ -19,7 +19,7 @@ This is the only supported release path. It assumes a local checkout on Windows 
 7. Commit: chore(release): vX.Y.Z
 8. Tag: git tag -a vX.Y.Z -m "mugendai vX.Y.Z"
 9. Push: git push origin main; git push origin vX.Y.Z
-10. Create a GitHub Release for the tag. Use Conventional Commits for the notes.
+10. Create a GitHub Release for the tag. Use Conventional Commits for the notes, archive them as docs/release-notes/<tag>.md, and write the body in two sections (Chinese, then English) as the host and the larger plugins do. docs/release-notes/v0.6.2.md is the worked example.
 11. Verify the artifact in a temp directory (the tarball is self-contained; test/pack-install.test.mjs guards this):
 
         npm pack
