@@ -2,11 +2,12 @@
   "schema": "mugendai.lock/1",
   "manifestSchema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "hashes": {
-    "bin/mugendai.mjs": "bb21530c64de25f6a4b0c9cc038c53bb7df98a225b1c10681167c967d8c73885",
+    "bin/mugendai.mjs": "668e1df9c1654e23af38d158d0f409f267a266e8f39fec339e748eb4daffb808",
     "lib/check.mjs": "d8eba188b798aac7f7d38adc7b1a49aaf7f0708cf0f2a0d7ad40b93d40ad0ecd",
     "lib/doctor.mjs": "3c9ad6ac2a886f664fadf3ce00f48170456080f8548b888189d0dff604ad8aa2",
+    "lib/l4.mjs": "be51107f3b9853c4948357b0f635ae9863f88055ef97fcd9ca461161f747ea5f",
     "lib/manifest.mjs": "695cb1eadda383fde1df6fb5058460055b301a49d9299250af9598b20860aefc",
     "methodology/METHODOLOGY.md": "3a98c5efdde67fa4ae831770c8c73be1bb59a2197fbaaa7a369a3477abe4c05d",
     "methodology/PORTING.md": "ed562edb8321358162d131a2a55f8096ae5a489b5cb8133f2583ddada1b109b8",
@@ -19,6 +20,6 @@
     "methodology/fixtures/toy-host/profiles/alpha/package.json": "a5b02b02542af3c60faa0d414724eb432ca71cd7568eef32f0438bdf13ef939f",
     "methodology/fixtures/toy-host/profiles/beta/package.json": "506eaba124d0d1d1c2362ecbd9019e32e339a209e693ccc4348ce8dbd901e717",
     "methodology/spec/conflict-report.schema.json": "f8e76788a29aa6c9d6e9512d9294e6665bafd709b1f88ff48144d24ad5d466e1",
-    "methodology/spec/evidence-levels.md": "7feb23ed7db817a55d7780f95609bac5da1ec447caadb760f1dbbc310b499a93"
+    "methodology/spec/evidence-levels.md": "a8a496847870d1edf065f6aef282fcd9580940a304d4bce4cf460dad970dbef5"
   }
 }

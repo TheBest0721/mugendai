@@ -53,7 +53,8 @@ so it still catches a leak from a machine whose account is not `runner`.
 - macOS is not in the matrix, so no Apple-specific behaviour is covered.
 - L3 means "a machine that is not the author's". L4 (an independent user
   installing the package) is still open: the tarball install on the runners is
-  the project testing itself, not an outside user.
+  the project testing itself, not an outside user. docs/L4-PROTOCOL.md is the
+procedure for collecting that run.
 
 ## Reproduce
 

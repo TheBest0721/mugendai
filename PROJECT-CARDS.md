@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F90,Q58,T18 -->
+<!-- deep-ptc:project-cards v1 next=R5,F91,Q58,T19 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=10 updated=2026-12-10T17:52:03.178Z -->
+<!-- card id=features kind=features rev=11 updated=2026-12-10T18:26:02.695Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -28,6 +28,7 @@
 - **F87** 跨平台 CI：ubuntu-latest 与 windows-latest × Node 22/24 全绿；L3 证据落盘 docs/L3-EVIDENCE.md；修复 GitHub runner 用户名 'runner' 造成的 pack-install 误报。
 - **F88** 补丁覆盖层可观测：probe 接受 --patch（可重复），按层比较行 id，报 patch-duplicate-row 与 patch-row-replaced；值仍不解析，边界写进 DSH-ASSUMPTIONS。
 - **F89** methodology plan/verify 已实现：plan 产出 dry-run 动作（config-only 仅限 patch 重复行，其余 none 带 reason），verify 只读比对 evidence 并输出 pass/comparisons/evidence；导出面 3→5，63 测试。
+- **F90** 外部验证报告器：`mugendai l4` 把安装包自检、空 DSH home、本机环境、适配层 probe 四步汇总成 mugendai.l4-report/1，脱敏后可直接回传；适配层缺席记为 skipped 而非失败。
 
 
 ## Mugendai 待满足需求
@@ -52,7 +53,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=17 updated=2026-12-10T17:52:19.649Z -->
+<!-- card id=tasks kind=tasks rev=18 updated=2026-12-10T18:26:02.947Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -71,3 +72,4 @@
 - **T15** [done] 继续推进 Mugendai 主线：补上 --patch 覆盖层缺口（DSH-ASSUMPTIONS 已知缺口 3）。 — 补上 --patch 覆盖层：probe 支持可重复 --patch，按层比较行 id，报 patch-duplicate-row 与 patch-row-replaced；文档同步，54 测试与 check 全绿，真实 ~/.dsh 已产出该冲突；4 个提交待推送（token 已撤销）。 (12/11)
 - **T16** [done] 检索并评估让 AI 安全推送代码到 GitHub 的方法，给出适合本项目的落地方案。 — 安全推送评估完成：对比了细粒度 PAT、GitHub App（1h token）、deploy key（单仓库）、OIDC、人推等方案，结论是权限范围+短生命周期+分支门禁+审计；对本仓库推荐“AI 只提交、人推送”或单仓库 7 天细粒度 PAT。 (12/11)
 - **T17** [done] 实现 methodology 的 plan/verify，把 mugendai.plan/1 与 mugendai.verify/1 从草案变成可用导出。 — plan/verify 实现完成：plan 产出 dry-run 动作（patch 重复行→config-only，其余→none+reason），verify 只读比对 evidence 并以 evidence 表达失败；导出面 3→5，63 测试与 check 全绿，文档同步；3324e6b/83c4435 两个提交待推送（PAT 已删）。 (12/11)
+- **T18** [done] 下一步就是 L4 外部验证；继续。 — L4 工具链就绪：mugendai l4 报告命令（72 测试全绿，装 tarball 后 PASS）、docs/L4-PROTOCOL.md、issue 反馈表单；版本 0.7.0 已提交，推送与 npm 发布待授权；L4 本身等一位非作者用户跑一次。 (12/11)

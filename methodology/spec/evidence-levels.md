@@ -21,5 +21,5 @@ Rules:
 - A gate that only proves L1 must say so; do not call it L3.
 - The package install path is **L2 on one machine**: the tarball is installed into an empty prefix with an empty DSH home and a fresh clone, then doctor/check/probe run there (see `_analysis/isolated/verify-install.mjs` and `test/pack-install.test.mjs`). This proves zero-state installability on this OS, not on another machine.
 - Host observation and the toy-host conformance remain **L1**: same host, same state.
-- L3 (a different machine) and L4 (external use) are not done. Do not claim cross-machine compatibility from L2 results.
+- L3 (a different machine) is done: docs/L3-EVIDENCE.md records the runs. L4 (external replication) is not done. Do not claim cross-machine compatibility from L2 results.
 - A failure at any level belongs in the evidence, not only in a chat message.

@@ -1,0 +1,71 @@
+name: L4 external report
+description: An outside user's install and probe report (docs/L4-PROTOCOL.md)
+title: "[L4] <OS> / Node <major> / mugendai <version>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for running Mugendai on your machine. L4 is the level only an
+        outside user can reach, and a partial report is still evidence: send the
+        steps you ran and say which ones you skipped.
+
+        Run `mugendai l4 --json` and paste the output below. It is already
+        redacted: no absolute paths, no username, no credentials, no session
+        content. The procedure and its limits are in docs/L4-PROTOCOL.md.
+  - type: input
+    id: version
+    attributes:
+      label: mugendai version
+      description: The value printed by "mugendai version".
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: How did you install it?
+      options:
+        - npm registry (npx / npm install -g)
+        - GitHub Release tarball
+        - tarball file handed over
+        - clone + npm pack
+        - other (say which below)
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and Node version
+      placeholder: "Windows 11 24H2 / Node 24.21.0"
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: Output of "mugendai l4 --json". Do not edit it.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: intent
+    attributes:
+      label: What were you trying to do?
+      description: The report cannot say this, and it is the part that makes the run external use rather than a smoke test.
+    validations:
+      required: true
+  - type: textarea
+    id: surprise
+    attributes:
+      label: What surprised you?
+      description: Optional. Anything confusing, slow, or different from what the README promised.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      description: The report is machine-generated and already redacted; please still read it before posting.
+      options:
+        - label: The pasted report contains no paths, usernames or credentials.
+          required: true

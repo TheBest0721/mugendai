@@ -5,8 +5,11 @@
 import { doctor, redact } from '../lib/doctor.mjs';
 import { loadJson } from '../lib/manifest.mjs';
 import { checkProject, makeLock } from '../lib/check.mjs';
-import { readFileSync } from 'node:fs';
-import { appendFile, mkdir, writeFile } from 'node:fs/promises';
+import { assembleL4, humanL4 } from '../lib/l4.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -35,7 +38,7 @@ function human(r) {
   return lines.join('\n');
 }
 
-async function runCheck() {
+async function runCheck({ silent = false } = {}) {
   const file = path.resolve(opt('manifest') || path.join(ROOT, 'mugendai.json'));
   const manifest = await loadJson(file);
   if (!manifest) throw new Error('manifest not found or not JSON: ' + file);
@@ -51,13 +54,121 @@ async function runCheck() {
     if (r.ok) await writeFile(lockPath, JSON.stringify(makeLock(manifest, r.hashes), null, 2) + '\n', 'utf8');
     else console.error('lock not updated: check has blocking issues');
   }
-  if (flag('json')) {
-    console.log(JSON.stringify({ ok: r.ok, manifest: file, files: r.files, hashes: r.hashes, issues: r.issues, lock: !flag('update-lock') }, null, 2));
-  } else {
-    for (const i of r.issues) console.log((i.level === 'P0' ? 'FAIL' : 'WARN') + ' [' + i.code + '] ' + i.detail);
-    console.log((r.ok ? 'OK' : 'FAILED') + ' — ' + r.files.length + ' file(s), ' + r.issues.length + ' issue(s)' + (flag('update-lock') ? ', lock updated' : ''));
+  if (!silent) {
+    if (flag('json')) {
+      console.log(JSON.stringify({ ok: r.ok, manifest: file, files: r.files, hashes: r.hashes, issues: r.issues, lock: !flag('update-lock') }, null, 2));
+    } else {
+      for (const i of r.issues) console.log((i.level === 'P0' ? 'FAIL' : 'WARN') + ' [' + i.code + '] ' + i.detail);
+      console.log((r.ok ? 'OK' : 'FAILED') + ' — ' + r.files.length + ' file(s), ' + r.issues.length + ' issue(s)' + (flag('update-lock') ? ', lock updated' : ''));
+    }
   }
   return r;
+}
+
+// --- L4: what an outside user runs to hand back evidence ----------------------
+// Four steps, each reduced to a verdict and a redacted one-line detail. The
+// report is the only artifact that leaves the machine, and the adapter stays
+// optional: contract R2 makes adapters disposable.
+
+const execFileAsync = promisify(execFile);
+
+function l4Detail(checks) {
+  const list = Array.isArray(checks) ? checks : [];
+  const p0 = list.filter((c) => !c.ok && c.level === 'P0');
+  const warnings = list.filter((c) => !c.ok && c.level !== 'P0');
+  return { p0: p0.length, warnings: warnings.length, firstP0: p0.length ? p0[0].id + ': ' + p0[0].detail : null };
+}
+
+async function l4Integrity() {
+  try {
+    const r = await runCheck({ silent: true });
+    const p0 = r.issues.filter((i) => i.level === 'P0');
+    return {
+      id: 'package-integrity',
+      verdict: r.ok ? 'pass' : 'fail',
+      exit: r.ok ? 0 : 1,
+      detail: r.issues.length + ' issue(s) over ' + r.files.length + ' file(s)' + (p0.length ? ' — ' + p0[0].detail : ''),
+      data: { issues: r.issues.length, p0: p0.length, files: r.files.length },
+    };
+  } catch (e) {
+    return { id: 'package-integrity', verdict: 'fail', exit: null, detail: 'check could not run: ' + (e && e.message ? e.message : e), data: {} };
+  }
+}
+
+async function l4EmptyHost() {
+  let dir;
+  try {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'mugendai-l4-'));
+    const saved = process.env.DSH_HOME;
+    process.env.DSH_HOME = dir;
+    let r;
+    try { r = await doctor(); } finally {
+      if (saved === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = saved;
+    }
+    const d = l4Detail(r.checks);
+    // An empty host must warn, not block: a P0 here means the tool punishes a
+    // clean machine, which is a defect in the tool rather than in the host.
+    const ok = d.p0 === 0 && (r.exit === 0 || r.exit === 2);
+    return {
+      id: 'empty-host',
+      verdict: ok ? 'pass' : 'fail',
+      exit: r.exit,
+      detail: 'exit ' + r.exit + ', ' + d.p0 + ' P0, ' + d.warnings + ' warning(s)' + (d.firstP0 ? ' — ' + d.firstP0 : ''),
+      data: { p0: d.p0, warnings: d.warnings },
+    };
+  } catch (e) {
+    return { id: 'empty-host', verdict: 'fail', exit: null, detail: 'doctor could not run: ' + (e && e.message ? e.message : e), data: {} };
+  } finally {
+    if (dir) { try { await rm(dir, { recursive: true, force: true }); } catch {} }
+  }
+}
+
+async function l4RealHost() {
+  try {
+    const r = await doctor();
+    const red = redact(r);
+    const d = l4Detail(red.checks);
+    return {
+      id: 'real-host',
+      verdict: 'observe',
+      exit: r.exit,
+      detail: 'exit ' + r.exit + ', ' + d.p0 + ' P0, ' + d.warnings + ' warning(s)' + (d.firstP0 ? ' — ' + d.firstP0 : ''),
+      data: { p0: d.p0, warnings: d.warnings, profiles: (red.dsh.profiles || []).length, fingerprint: red.fingerprint },
+    };
+  } catch (e) {
+    return { id: 'real-host', verdict: 'observe', exit: null, detail: 'doctor could not run: ' + (e && e.message ? e.message : e), data: {} };
+  }
+}
+
+async function l4Probe() {
+  const adapter = path.join(ROOT, 'adapters', 'dsh', 'probe.mjs');
+  // The adapter is disposable by contract: its absence is a gap the report can
+  // show, not a failure of the install.
+  if (!existsSync(adapter)) {
+    return { id: 'adapter-probe', verdict: 'skipped', exit: null, detail: 'adapters/dsh is not installed', data: { adapter: false } };
+  }
+  const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+  try {
+    const { stdout } = await execFileAsync(process.execPath, [adapter, '--home', home, '--redact'], {
+      cwd: ROOT, timeout: 120000, maxBuffer: 64 * 1024 * 1024, windowsHide: true,
+    });
+    const doc = JSON.parse(stdout);
+    const conflicts = Array.isArray(doc.conflicts) ? doc.conflicts.length : 0;
+    return { id: 'adapter-probe', verdict: 'pass', exit: 0, detail: conflicts + ' conflict(s), schema ' + (doc.schema || 'unknown'), data: { conflicts, schema: doc.schema || null } };
+  } catch (e) {
+    return { id: 'adapter-probe', verdict: 'fail', exit: null, detail: 'probe failed: ' + (e && e.message ? e.message : e), data: {} };
+  }
+}
+
+async function runL4() {
+  const steps = [await l4Integrity(), await l4EmptyHost(), await l4RealHost(), await l4Probe()];
+  const report = assembleL4({
+    version: VERSION,
+    host: { platform: process.platform, arch: process.arch, node: process.version, cpus: os.cpus().length },
+    steps,
+  });
+  console.log(flag('json') ? JSON.stringify(report, null, 2) : humanL4(report));
+  return report;
 }
 
 try {
@@ -96,8 +207,11 @@ try {
     const r = await doctor();
     if (!flag('export')) { console.error('feedback: only --export is implemented (no network).'); process.exitCode = 2; }
     else { console.log(JSON.stringify(redact(r), null, 2)); }
+  } else if (cmd === 'l4') {
+    const report = await runL4();
+    process.exitCode = report.summary.ok ? 0 : 1;
   } else {
-    console.error('usage: mugendai <doctor|check|evidence|feedback|version> [--json] [--redact] [--log] [--update-lock] [--manifest <file>]');
+    console.error('usage: mugendai <doctor|check|evidence|feedback|l4|version> [--json] [--redact] [--log] [--update-lock] [--manifest <file>]');
     process.exitCode = 64;
   }
 } catch (e) {

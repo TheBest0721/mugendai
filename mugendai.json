@@ -1,7 +1,7 @@
 {
   "schema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "contract": "mugendai.contract/1",
   "modules": [
     {
@@ -44,6 +44,16 @@
       ],
       "evidenceLevel": "L1",
       "checks": ["node methodology/conformance/run.mjs"]
+    },
+    {
+      "id": "l4",
+      "entry": "lib/l4.mjs",
+      "cli": "bin/mugendai.mjs",
+      "description": "外部验证报告：汇总 check/doctor/probe 的结论，脱敏成一份可直接回传的 JSON（mugendai l4）",
+      "capabilities": { "read": ["~/.dsh"], "write": ["~/.mugendai"], "exec": ["node"], "net": [] },
+      "files": ["lib/l4.mjs", "bin/mugendai.mjs"],
+      "evidenceLevel": "L1",
+      "checks": ["node --check lib/l4.mjs", "node bin/mugendai.mjs l4 --json"]
     }
   ]
 }

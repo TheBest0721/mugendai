@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { assembleL4, humanL4, scrub, SCHEMA } from '../lib/l4.mjs';
+
+// The report is the only artifact that leaves an outside user's machine, so the
+// tests guard both halves: what a verdict means, and what must never appear.
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const step = (id, verdict, detail = '', extra = {}) => ({ id, verdict, detail, ...extra });
+const four = (overrides = {}) => [
+  step('package-integrity', 'pass', '0 issue(s) over 16 file(s)', { exit: 0 }),
+  step('empty-host', 'pass', 'exit 2, 0 P0, 2 warning(s)', { exit: 2 }),
+  step('real-host', 'observe', 'exit 2, 0 P0, 2 warning(s)', { exit: 2 }),
+  step('adapter-probe', 'pass', '1 conflict(s)', { exit: 0 }),
+].map((s) => (overrides[s.id] ? { ...s, ...overrides[s.id] } : s));
+
+test('a clean run passes and keeps the steps in a fixed order', () => {
+  const report = assembleL4({ version: '9.9.9', host: { platform: 'win32' }, steps: four() });
+  assert.equal(report.schema, SCHEMA);
+  assert.deepEqual(report.steps.map((s) => s.id), ['package-integrity', 'empty-host', 'real-host', 'adapter-probe']);
+  assert.equal(report.summary.ok, true);
+  assert.deepEqual(report.summary.failed, []);
+  assert.deepEqual(report.summary.observed, ['real-host']);
+});
+
+test('a failed step blocks the report', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four({ 'package-integrity': { verdict: 'fail', exit: 1 } }) });
+  assert.equal(report.summary.ok, false);
+  assert.deepEqual(report.summary.failed, ['package-integrity']);
+});
+
+test('a missing adapter is a gap, not a failure', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four({ 'adapter-probe': { verdict: 'skipped', detail: 'adapters/dsh is not installed' } }) });
+  assert.equal(report.summary.ok, true);
+  assert.deepEqual(report.summary.skipped, ['adapter-probe']);
+});
+
+test('a step that never reported is a gap, never a pass', () => {
+  const report = assembleL4({ version: '9.9.9', steps: [step('package-integrity', 'pass'), step('empty-host', 'pass')] });
+  assert.deepEqual(report.summary.skipped, ['real-host', 'adapter-probe']);
+  assert.equal(report.steps.find((s) => s.id === 'real-host').detail, 'step not reported');
+});
+
+test('an unknown step or verdict is rejected instead of silently reported', () => {
+  assert.throws(() => assembleL4({ version: '9.9.9', steps: [step('invented', 'pass')] }), /unknown step id/);
+  assert.throws(() => assembleL4({ version: '9.9.9', steps: [step('real-host', 'fine')] }), /no valid verdict/);
+  assert.throws(() => assembleL4({ version: '9.9.9', steps: [step('real-host', 'pass'), step('real-host', 'pass')] }), /duplicate step id/);
+  assert.throws(() => assembleL4({ steps: four() }), /version is required/);
+});
+
+test('scrub removes home paths and drive-letter paths', () => {
+  const text = scrub('failed at C:\\Users\\alice\\proj and /home/alice/x, then /Users/alice/y');
+  assert.equal(text.includes('alice'), false);
+  assert.equal(text.includes('C:\\Users'), false);
+  assert.ok(text.includes('<path>'));
+});
+
+test('scrub keeps a long detail bounded', () => {
+  const text = scrub('x'.repeat(400), { max: 40 });
+  assert.equal(text.length, 40);
+  assert.ok(text.endsWith('\u2026'));
+});
+
+test('the human view states the result and the next step', () => {
+  const out = humanL4(assembleL4({ version: '9.9.9', host: { platform: 'win32', node: 'v22.0.0' }, steps: four() }));
+  assert.match(out, /RESULT: PASS/);
+  assert.match(out, /--json/);
+});
+
+test('the CLI produces a clean, redacted report in an isolated home', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'mugendai-l4-test-'));
+  try {
+    const dsh = path.join(tmp, 'dsh');
+    const home = path.join(tmp, 'home');
+    mkdirSync(dsh, { recursive: true });
+    mkdirSync(home, { recursive: true });
+    // USERPROFILE/HOME keep the state-dir probe out of the real ~/.mugendai.
+    const out = execFileSync(process.execPath, [path.join(ROOT, 'bin', 'mugendai.mjs'), 'l4', '--json'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 120000,
+      env: { ...process.env, DSH_HOME: dsh, USERPROFILE: home, HOME: home },
+    });
+    const report = JSON.parse(out);
+    assert.equal(report.schema, SCHEMA);
+    assert.equal(report.summary.ok, true, 'steps: ' + JSON.stringify(report.steps));
+    assert.equal(report.steps.find((s) => s.id === 'package-integrity').verdict, 'pass');
+    assert.equal(report.steps.find((s) => s.id === 'empty-host').verdict, 'pass');
+    assert.equal(out.includes(tmp), false, 'the report must not carry an absolute path');
+    assert.equal(out.includes(os.userInfo().username), false, 'the report must not carry the username');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

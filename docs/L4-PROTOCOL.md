@@ -1,0 +1,104 @@
+# L4 protocol: an outside user installs the package
+
+L4 in methodology/spec/evidence-levels.md is "external replication: real
+independent use". L3 already covers a machine that is not the author's
+(GitHub-hosted runners, docs/L3-EVIDENCE.md); it does not cover an independent
+operator. This note is the procedure that turns one outside install into
+recorded evidence, and it states what that evidence does and does not prove.
+
+## Who counts as the outside user
+
+- Someone who is not the author and does not share the author's checkout.
+- One person, one machine, one version per record. CI is not a person; the same
+  author on a second machine is L3, not L4.
+
+## How the user gets the package
+
+Three channels, in the order a reader should try them.
+
+1. **npm registry** — the mainstream channel for a Node CLI:
+
+       npx -y mugendai@0.7.0 l4
+
+   The name is unclaimed as of 2026-12-11 (HTTP 404 on the registry). Publishing
+   needs the maintainer's account, `private: true` removed from package.json,
+   and a release that has passed CI (docs/RELEASE.md); do not publish from a
+   working tree that has not.
+
+2. **GitHub Release asset** — no npm account, one URL:
+
+       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.7.0/mugendai-0.7.0.tgz
+
+   This requires uploading the packed tarball as a release asset; the release
+   currently carries no assets, so the URL is a target for the next release and
+   not something to hand to a user today.
+
+3. **A tarball handed over directly** — zero infrastructure:
+
+       npm pack
+       npm install -g ./mugendai-0.7.0.tgz
+
+   This is the fallback when neither of the above is available. It costs the
+   maintainer the file transfer and gives the user no provenance beyond what
+   they were told, which is why the channel is recorded in the evidence row.
+
+Node 22 or newer is the only requirement. The probe is local and offline; it
+writes only ~/.mugendai, and removes what it wrote.
+
+## What the user runs
+
+    mugendai l4              # human summary
+    mugendai l4 --json       # the report to send back
+
+Four steps, and what each one means:
+
+| Step | What it does | Passes when |
+| --- | --- | --- |
+| package-integrity | `check` over the installed files against the shipped lock | 0 blocking issue |
+| empty-host | `doctor` against a fresh, empty DSH home | exit 2 (warnings only), 0 P0 |
+| real-host | `doctor` against the user's own environment | observed, never judged |
+| adapter-probe | `adapters/dsh/probe.mjs --home <DSH_HOME> --redact` | a valid `mugendai.conflict-report/1` |
+
+Exit code: 0 when no step failed, 1 otherwise. A skipped adapter is a gap the
+report shows, not a failure: adapters are disposable by contract (R2).
+
+"real-host is observed, never judged" is deliberate. A user whose own DSH
+install has a P0 is reporting a fact about their machine, not a defect in
+Mugendai; folding that into the verdict would make the report lie about what
+the tool did.
+
+## What the user sends back
+
+The `--json` report, pasted into the L4 issue form
+(.github/ISSUE_TEMPLATE/l4-report.yml), plus the two things no report can
+derive: what they were trying to do, and what surprised them.
+
+The report carries no absolute path, no username, no credential, no session
+content: detail strings pass through `redact`/`scrub`, and the adapter runs
+with `--redact`. It does carry the host shape (OS, arch, Node major, CPU
+count), profile names, bundle count and a fingerprint — that shape is what makes
+the evidence checkable. A user who is uncomfortable with it can read
+`lib/doctor.mjs` and `lib/l4.mjs` first, and may send only the steps they
+choose; a partial report is still evidence, labelled as partial.
+
+## What the maintainer records
+
+One row per run in docs/L4-EVIDENCE.md:
+
+| Date | User (as they asked to be named) | OS / Node | Version | Channel | Result | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+
+Rules:
+
+- Label the highest level actually reached. One outside install is L4 for that
+  version on that platform; it is not "cross-platform support".
+- A failure is evidence too. Record it, fix it, and the next run is a new row;
+  do not overwrite the failed row.
+- Do not edit the user's report. Quote it, or link to the issue.
+
+## What L4 does not prove
+
+- Not behaviour on a platform nobody ran it on.
+- Not the methodology's claims: those are L1/L2 evidence.
+- Not a substitute for `test/pack-install.test.mjs`, which stays the regression
+  guard for the install path on the author's machine and on CI.
