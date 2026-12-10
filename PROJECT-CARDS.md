@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F90,Q58,T17 -->
+<!-- deep-ptc:project-cards v1 next=R5,F90,Q58,T18 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -52,7 +52,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=16 updated=2026-12-10T17:34:26.055Z -->
+<!-- card id=tasks kind=tasks rev=17 updated=2026-12-10T17:52:19.649Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -70,3 +70,4 @@
 - **T14** [done] 评估 Mugendai 为什么用 JavaScript、是否该换语言或混合开发，并给出适合目标的结论。 — 语言评估完成：在 DSH+npm 分发+只读 I/O 扫描的目标下 JS 仍最优（1,090 行、25.6KB、doctor 167ms 中 106ms 是 Node 启动）；对比了 TS、Rust+napi-rs、Go 单文件、WASM，给出混合开发边界与换语言触发条件。 (12/11)
 - **T15** [done] 继续推进 Mugendai 主线：补上 --patch 覆盖层缺口（DSH-ASSUMPTIONS 已知缺口 3）。 — 补上 --patch 覆盖层：probe 支持可重复 --patch，按层比较行 id，报 patch-duplicate-row 与 patch-row-replaced；文档同步，54 测试与 check 全绿，真实 ~/.dsh 已产出该冲突；4 个提交待推送（token 已撤销）。 (12/11)
 - **T16** [done] 检索并评估让 AI 安全推送代码到 GitHub 的方法，给出适合本项目的落地方案。 — 安全推送评估完成：对比了细粒度 PAT、GitHub App（1h token）、deploy key（单仓库）、OIDC、人推等方案，结论是权限范围+短生命周期+分支门禁+审计；对本仓库推荐“AI 只提交、人推送”或单仓库 7 天细粒度 PAT。 (12/11)
+- **T17** [done] 实现 methodology 的 plan/verify，把 mugendai.plan/1 与 mugendai.verify/1 从草案变成可用导出。 — plan/verify 实现完成：plan 产出 dry-run 动作（patch 重复行→config-only，其余→none+reason），verify 只读比对 evidence 并以 evidence 表达失败；导出面 3→5，63 测试与 check 全绿，文档同步；3324e6b/83c4435 两个提交待推送（PAT 已删）。 (12/11)
