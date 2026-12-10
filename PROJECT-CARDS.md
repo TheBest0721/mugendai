@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F89,Q58,T17 -->
+<!-- deep-ptc:project-cards v1 next=R5,F90,Q58,T17 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=9 updated=2026-12-10T17:31:53.624Z -->
+<!-- card id=features kind=features rev=10 updated=2026-12-10T17:52:03.178Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -27,6 +27,7 @@
 - **F86** 公有远端 + CI：GitHub TheBest0721/mugendai，v0.6.1 的 Node 22/24 均绿。
 - **F87** 跨平台 CI：ubuntu-latest 与 windows-latest × Node 22/24 全绿；L3 证据落盘 docs/L3-EVIDENCE.md；修复 GitHub runner 用户名 'runner' 造成的 pack-install 误报。
 - **F88** 补丁覆盖层可观测：probe 接受 --patch（可重复），按层比较行 id，报 patch-duplicate-row 与 patch-row-replaced；值仍不解析，边界写进 DSH-ASSUMPTIONS。
+- **F89** methodology plan/verify 已实现：plan 产出 dry-run 动作（config-only 仅限 patch 重复行，其余 none 带 reason），verify 只读比对 evidence 并输出 pass/comparisons/evidence；导出面 3→5，63 测试。
 
 
 ## Mugendai 待满足需求
