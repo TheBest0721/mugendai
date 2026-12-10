@@ -1,7 +1,7 @@
 {
   "schema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "contract": "mugendai.contract/1",
   "modules": [
     {
