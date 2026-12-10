@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F88,Q58,T11 -->
+<!-- deep-ptc:project-cards v1 next=R5,F88,Q58,T15 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -50,7 +50,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=10 updated=2026-12-10T17:01:37.661Z -->
+<!-- card id=tasks kind=tasks rev=14 updated=2026-12-10T17:26:28.821Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -62,3 +62,7 @@
 - **T8** [done] 读 Mugendai-Q23 证据与项目侧待办 handoff，接着推进；已跑通的不重做。 — 本轮完成：Q23 虚拟实例证据、项目卡回写、AGENTS 路径清理；历史重写（作者统一、路径清除，备份已留）并推送公有仓库；CI 22/24 全绿；最后补上 bundle 自身 dsh.bundle.patch 校验并发布 v0.6.2。 (12/11)
 - **T9** [done] 写好交接文档，便于开新对话继续 Mugendai。 — 交接文档已写入系统层工作区的 handoff/ 下（Mugendai-v0.6.2-交接.md）：当前状态、已完成、未完成、命令、备份恢复与口径。 (12/11)
 - **T10** [done] 用 GitHub Actions ubuntu-latest runner 作为第二台机器采集 L3 证据（clone → npm test → check）。 — Ubuntu/Windows × Node 22/24 四个 job 全绿（run 48599993279）；第二台机器抓到并修复 pack-install 的 runner 用户名误报；证据落盘 docs/L3-EVIDENCE.md；52 测试、check 0 issue；发布手册与 README 同步跨平台口径。 (12/11)
+- **T11** [done] 评估“GitHub Release 需要网页或令牌”这一判断：核实事实、列出可行路径、成本与风险，给出推荐。 — 评估完成：创建 Release 不需要新令牌（GCM 凭据可用，已创建 v0.6.2，id 477022580）；编辑/删除被 GitHub 500 挡住（直连/curl/PowerShell 均复现）；诊断时 token 被 verbose 打印，已建议撤销，notes 与草稿交由作者网页处理。 (12/11)
+- **T12** [done] 告诉用户在 GitHub 设置里撤销 OAuth 授权（Git Credential Manager）的确切位置。 — 已给出撤销 Git Credential Manager OAuth 授权的直达链接（client id 0120e057bd645470c1ed）与侧栏路径（Integrations → Applications → Authorized OAuth Apps → ⋮ → Revoke），并说明撤销后 git push 需重新授权、gho_ 不在 PAT 页面。 (12/11)
+- **T13** [done] 确认 OAuth 撤销已生效，并把“需重新授权才能 push”写进交接。 — 撤销已验证：旧 GCM token 调 GET /user 返回 401；交接已记录撤销结果与“push 需重新授权”。 (12/11)
+- **T14** [done] 评估 Mugendai 为什么用 JavaScript、是否该换语言或混合开发，并给出适合目标的结论。 — 语言评估完成：在 DSH+npm 分发+只读 I/O 扫描的目标下 JS 仍最优（1,090 行、25.6KB、doctor 167ms 中 106ms 是 Node 启动）；对比了 TS、Rust+napi-rs、Go 单文件、WASM，给出混合开发边界与换语言触发条件。 (12/11)
