@@ -10,7 +10,9 @@ recorded evidence, and it states what that evidence does and does not prove.
 
 - Someone who is not the author and does not share the author's checkout.
 - One person, one machine, one version per record. CI is not a person; the same
-  author on a second machine is L3, not L4.
+  author on a second machine is L3, not L4 — however different the privileges.
+  The CI runners run as administrators, so a non-admin second machine is a
+  useful L3 variant, but it is still the author operating it.
 
 ## How the user gets the package
 
@@ -44,6 +46,21 @@ Three channels, in the order a reader should try them.
 
 Node 22 or newer is the only requirement. The probe is local and offline; it
 writes only ~/.mugendai, and removes what it wrote.
+
+### No administrator rights
+
+A global install is not required, and neither is a writable PATH. Install into a
+directory the user owns and run the CLI from there:
+
+    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.7.0.tgz
+    node "$env:LOCALAPPDATA\mgd\node_modules\mugendai\bin\mugendai.mjs" l4
+
+On Linux and macOS the same shape works with a prefix under $HOME
+(`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.7.0.tgz`). This path
+writes only inside that prefix and ~/.mugendai, needs no administrator rights,
+and leaves a system-wide Node installation untouched. It is the path to use when
+the account is not an administrator, and the one CI does not cover: the runners
+are administrators.
 
 ## What the user runs
 

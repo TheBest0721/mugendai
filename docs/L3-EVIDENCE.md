@@ -56,6 +56,17 @@ so it still catches a leak from a machine whose account is not `runner`.
   the project testing itself, not an outside user. docs/L4-PROTOCOL.md is the
 procedure for collecting that run.
 
+## Non-administrator machine (open)
+
+The runners run as administrators. An install from a non-admin account is a
+different condition: no system-wide prefix and no PATH write, which is exactly
+where a "works on my machine" report usually comes from. `npm install
+--prefix <user dir>` covers it without elevation; the procedure is in
+docs/L4-PROTOCOL.md ("No administrator rights").
+
+A run on the author's own second machine stays L3: it is a different machine,
+not an independent operator. The row goes here when it runs.
+
 ## Reproduce
 
     curl -s -H 'User-Agent: mugendai' \
