@@ -26,6 +26,7 @@ this change the suite had only ever run on Windows.
 | --- | --- | --- | --- | --- | --- |
 | [48598898137](https://github.com/TheBest0721/mugendai/actions/runs/48598898137) | `4b28693` ci: add ubuntu to the matrix | pass | pass | **fail** | **fail** |
 | [48599302405](https://github.com/TheBest0721/mugendai/actions/runs/48599302405) | `dafb6d1` test: fix the username scan | pass | pass | pass | pass |
+| [48599993279](https://github.com/TheBest0721/mugendai/actions/runs/48599993279) | `5193075` docs: mark L3 done | pass | pass | pass | pass |
 
 In the first run both Ubuntu jobs failed at `Run npm test` (step 15). In the
 second run all fifteen steps of the Ubuntu job, `npm test` included, succeed.
