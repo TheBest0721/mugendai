@@ -20,7 +20,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const cmd = argv[0] || 'doctor';
 const flag = (n) => argv.includes('--' + n);
-const opt = (n, d = null) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
+// A flag parsed as a value is how "--manifest --json" ended up looking for a
+// file named --json. A following token that is itself a flag means "no value".
+const opt = (n, d = null) => {
+  const i = argv.indexOf('--' + n);
+  const value = i >= 0 ? argv[i + 1] : undefined;
+  return value === undefined || value.startsWith('--') ? d : value;
+};
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 function human(r) {
@@ -57,7 +63,7 @@ async function runCheck({ silent = false } = {}) {
   }
   if (!silent) {
     if (flag('json')) {
-      console.log(JSON.stringify({ ok: r.ok, manifest: file, files: r.files, hashes: r.hashes, issues: r.issues, lock: !flag('update-lock') }, null, 2));
+      console.log(JSON.stringify({ ok: r.ok, manifest: file, files: r.files, hashes: r.hashes, issues: r.issues, lockEnforced: !flag('update-lock') }, null, 2));
     } else {
       for (const i of r.issues) console.log((i.level === 'P0' ? 'FAIL' : 'WARN') + ' [' + i.code + '] ' + i.detail);
       console.log((r.ok ? 'OK' : 'FAILED') + ' — ' + r.files.length + ' file(s), ' + r.issues.length + ' issue(s)' + (flag('update-lock') ? ', lock updated' : ''));
@@ -100,12 +106,9 @@ async function l4EmptyHost() {
   let dir;
   try {
     dir = await mkdtemp(path.join(os.tmpdir(), 'mugendai-l4-'));
-    const saved = process.env.DSH_HOME;
-    process.env.DSH_HOME = dir;
-    let r;
-    try { r = await doctor(); } finally {
-      if (saved === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = saved;
-    }
+    // Inject both homes instead of rewriting the environment: the real state
+    // directory must not be touched by a step that exists to test an empty host.
+    const r = await doctor({ dshHome: dir, mugendaiHome: path.join(dir, 'state') });
     const d = l4Detail(r.checks);
     // An empty host must warn, not block: a P0 here means the tool punishes a
     // clean machine, which is a defect in the tool rather than in the host.
@@ -154,7 +157,18 @@ async function l4Probe() {
       cwd: ROOT, timeout: 120000, maxBuffer: 64 * 1024 * 1024, windowsHide: true,
     });
     const doc = JSON.parse(stdout);
-    const conflicts = Array.isArray(doc.conflicts) ? doc.conflicts.length : 0;
+    // A report that drifted from its schema must fail, not be read as "zero
+    // conflicts, passed": the shape is the only thing this step can check.
+    if (doc.schema !== 'mugendai.conflict-report/1' || !Array.isArray(doc.conflicts)) {
+      return {
+        id: 'adapter-probe',
+        verdict: 'fail',
+        exit: null,
+        detail: 'probe output does not match mugendai.conflict-report/1 (schema: ' + (doc.schema || 'missing') + ')',
+        data: { schema: doc.schema || null },
+      };
+    }
+    const conflicts = doc.conflicts.length;
     return { id: 'adapter-probe', verdict: 'pass', exit: 0, detail: conflicts + ' conflict(s), schema ' + (doc.schema || 'unknown'), data: { conflicts, schema: doc.schema || null } };
   } catch (e) {
     return { id: 'adapter-probe', verdict: 'fail', exit: null, detail: 'probe failed: ' + (e && e.message ? e.message : e), data: {} };

@@ -53,6 +53,7 @@ mugendai l4 --json     # 四步自检，脱敏，可直接贴回 issue
 只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。
 不读：.credentials.yaml、任何 key、任何会话正文。
 不写：不写 profile、不装插件、不发网络请求。
+环境变量：MUGENDAI_DSH_VERSION（覆盖宿主版本）、MUGENDAI_FINGERPRINT_SALT（给指纹加盐，默认空）。
 
 ## v0 的边界
 

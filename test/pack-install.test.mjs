@@ -86,6 +86,7 @@ test('published tarball is self-contained', async (t) => {
     for (const rel of ['mugendai.json', 'mugendai.lock.json', 'bin/mugendai.mjs', 'adapters/dsh/probe.mjs', 'methodology/METHODOLOGY.md']) {
       assert.ok(packed.has(rel), 'tarball must contain ' + rel);
     }
+    assert.ok(packed.has('scripts/version-check.mjs'), 'the version check must ship, or npm run version:check is broken for installers');
     assert.ok(![...packed].some((p) => p.startsWith('test/')), 'tests must not ship');
     assert.ok(!packed.has('AGENTS.md'), 'agent instructions with local paths must not ship');
 

@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F93,Q58,T21 -->
+<!-- deep-ptc:project-cards v1 next=R5,F94,Q58,T22 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=13 updated=2026-12-11T18:31:50.239Z -->
+<!-- card id=features kind=features rev=14 updated=2026-12-11T18:53:31.792Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -31,6 +31,7 @@
 - **F90** 外部验证报告器：`mugendai l4` 把安装包自检、空 DSH home、本机环境、适配层 probe 四步汇总成 mugendai.l4-report/1，脱敏后可直接回传；适配层缺席记为 skipped 而非失败。
 - **F91** 非管理员安装路径：`npm install --prefix <用户目录>` + 直接调用 bin 即可，无需管理员、不改 PATH；已本地验证（四步 PASS）并写入 docs/L4-PROTOCOL.md 与 L3-EVIDENCE.md（列为 L3 变体，非 L4）。
 - **F92** 三项 P0 修复（0.7.1）：adapters/dsh 纳入清单哈希（17→22 文件，新增覆盖率测试）；新增 verify-artifact 按发布哈希核对字节（0 匹配/1 不匹配/64 用法错）；主机有 P0 时 l4 输出 PASS (host: N P0) 并退出 3。
+- **F93** 复核遗留项修复（0.7.2）：doctor 注入 dshHome/mugendaiHome（空主机不再写真实状态目录）、适配层输出按 schema 校验、scripts/ 随包发布且移除空跑的 test 脚本、脱敏保留 bundle 名、check --json 改 lockEnforced、会话遍历封顶 20000、指纹可加盐、--manifest 不再吞后随 flag；docs/REVIEW-0.7.0-RESPONSE.md 记录 12 项处置。
 
 
 ## Mugendai 待满足需求
@@ -55,7 +56,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=20 updated=2026-12-11T18:31:50.533Z -->
+<!-- card id=tasks kind=tasks rev=21 updated=2026-12-11T18:53:31.899Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -77,3 +78,4 @@
 - **T18** [done] 下一步就是 L4 外部验证；继续。 — L4 工具链就绪：mugendai l4 报告命令（72 测试全绿，装 tarball 后 PASS）、docs/L4-PROTOCOL.md、issue 反馈表单；版本 0.7.0 已提交，推送与 npm 发布待授权；L4 本身等一位非作者用户跑一次。 (12/11)
 - **T19** [done] 我目前只有第二dsh可以充当样本，但只能非管理员权限。 — 定性为 L3 非管理员变体（非 L4，因为仍是作者本人操作）：验证并文档化免管理员安装路径（--prefix + 直接调 bin，实测四步 PASS），协议补 no-admin 一节与 L3 说明，CI run 48617907773 全绿；等那台机器实跑后补 L3-EVIDENCE 行。 (12/11)
 - **T20** [done] 复核补丁怎么处理（逐条复现、只修 3 项 P0） — 0.7.1：三项 P0 均先在 0.7.0 上复现再修（适配层未纳入哈希、锁随包发布故 check 只证自洽、主机 P0 仍报 PASS），81 测试全绿，check 22 文件 0 issue；未直接采用外部补丁，9 项 P1/P2 未动。 (12/11)
+- **T21** [done] 继续推进本机可做的 — 0.7.2：复核 12 项逐条复现，第 6 项（CRLF）不成立（.gitattributes eol=lf 已覆盖，autocrlf 克隆实测 check 通过），其余 8 项全部修复并带测试；87 测试全绿，安装包实测 scripts 可用；未采用外部补丁。 (12/12)
