@@ -56,7 +56,7 @@ so it still catches a leak from a machine whose account is not `runner`.
   the project testing itself, not an outside user. docs/L4-PROTOCOL.md is the
 procedure for collecting that run.
 
-## Non-administrator machine (open)
+## Non-administrator machine
 
 The runners run as administrators. An install from a non-admin account is a
 different condition: no system-wide prefix and no PATH write, which is exactly
@@ -65,7 +65,22 @@ where a "works on my machine" report usually comes from. `npm install
 docs/L4-PROTOCOL.md ("No administrator rights").
 
 A run on the author's own second machine stays L3: it is a different machine,
-not an independent operator. The row goes here when it runs.
+not an independent operator.
+
+| Date | Machine | OS / Node | Version | Steps | Result |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-11 | second personal machine, non-admin account | Windows x64 / Node 24.21.0 | 0.7.0 | 4/4 | PASS — 0 P0 on that host (3 warnings), 1 profile, adapter reported 3 conflicts |
+
+What this row does not show, read before quoting it:
+
+- `package-integrity` passed over **17 files**. `adapters/dsh/*.mjs` is not in the
+  manifest, so the code that actually reads `~/.dsh` is not covered by the hash
+  check. This is P0-1 in the independent review of the same version.
+- A host with a P0 still produced `RESULT: PASS` and exit 0 in 0.7.0, because
+  `real-host` is observed and never judged. On this run the host had 0 P0, so
+  the point is untested here rather than contradicted.
+- The operator is the author, so this is L3 by definition and says nothing about
+  an independent user.
 
 ## Reproduce
 
