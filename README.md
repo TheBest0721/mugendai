@@ -21,9 +21,10 @@ node bin/mugendai.mjs doctor --json             # 机器读
 node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 node bin/mugendai.mjs l4 --json                 # 外部验证报告（脱敏，可直接回传）
+node bin/mugendai.mjs verify-artifact --file mugendai-0.7.1.tgz --expect <sha256>   # 发布件核对
 ```
 
-退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；用法错误 64，清单读不了 70。
+退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配；用法错误 64，清单读不了 70。
 
 ## 安装与自检
 

@@ -1,7 +1,7 @@
 {
   "schema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "contract": "mugendai.contract/1",
   "modules": [
     {
@@ -19,9 +19,9 @@
       "entry": "lib/check.mjs",
       "description": "清单/锁/能力策略校验，确保模块边界不被悄悄改写",
       "capabilities": { "read": ["."], "write": [], "exec": [], "net": [] },
-      "files": ["lib/check.mjs", "lib/manifest.mjs"],
+      "files": ["lib/check.mjs", "lib/manifest.mjs", "lib/artifact.mjs"],
       "evidenceLevel": "L1",
-      "checks": ["node --check lib/check.mjs"]
+      "checks": ["node --check lib/check.mjs", "node --check lib/artifact.mjs"]
     },
     {
       "id": "methodology",
@@ -54,6 +54,21 @@
       "files": ["lib/l4.mjs", "bin/mugendai.mjs"],
       "evidenceLevel": "L1",
       "checks": ["node --check lib/l4.mjs", "node bin/mugendai.mjs l4 --json"]
+    },
+    {
+      "id": "adapter-dsh",
+      "entry": "adapters/dsh/lib.mjs",
+      "cli": "adapters/dsh/probe.mjs",
+      "description": "DSH 适配层：只读探测 profiles/bundles/file: 依赖/patch 行 id/会话与备份；不写 profile、不装插件",
+      "capabilities": { "read": ["~/.dsh"], "write": [], "exec": [], "net": [] },
+      "files": [
+        "adapters/dsh/adapter.json",
+        "adapters/dsh/lib.mjs",
+        "adapters/dsh/probe.mjs",
+        "adapters/dsh/README.md"
+      ],
+      "evidenceLevel": "L1",
+      "checks": ["node --check adapters/dsh/lib.mjs", "node --check adapters/dsh/probe.mjs"]
     }
   ]
 }

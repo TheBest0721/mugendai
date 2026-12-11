@@ -78,7 +78,8 @@ What this row does not show, read before quoting it:
   check. This is P0-1 in the independent review of the same version.
 - A host with a P0 still produced `RESULT: PASS` and exit 0 in 0.7.0, because
   `real-host` is observed and never judged. On this run the host had 0 P0, so
-  the point is untested here rather than contradicted.
+  the point is untested here rather than contradicted. 0.7.1 changes it: exit
+  3 and PASS (host: N P0) (review P0-3).
 - The operator is the author, so this is L3 by definition and says nothing about
   an independent user.
 

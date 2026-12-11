@@ -17,7 +17,7 @@ const step = (id, verdict, detail = '', extra = {}) => ({ id, verdict, detail, .
 const four = (overrides = {}) => [
   step('package-integrity', 'pass', '0 issue(s) over 16 file(s)', { exit: 0 }),
   step('empty-host', 'pass', 'exit 2, 0 P0, 2 warning(s)', { exit: 2 }),
-  step('real-host', 'observe', 'exit 2, 0 P0, 2 warning(s)', { exit: 2 }),
+  step('real-host', 'observe', 'exit 2, 0 P0, 2 warning(s)', { exit: 2, data: { p0: 0 } }),
   step('adapter-probe', 'pass', '1 conflict(s)', { exit: 0 }),
 ].map((s) => (overrides[s.id] ? { ...s, ...overrides[s.id] } : s));
 
@@ -28,6 +28,24 @@ test('a clean run passes and keeps the steps in a fixed order', () => {
   assert.equal(report.summary.ok, true);
   assert.deepEqual(report.summary.failed, []);
   assert.deepEqual(report.summary.observed, ['real-host']);
+});
+
+test('a host with a P0 is a qualified pass, not a plain one', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four({ 'real-host': { data: { p0: 2 } } }) });
+  assert.equal(report.summary.ok, true);
+  assert.equal(report.summary.status, 'pass-with-host-p0');
+  assert.equal(report.summary.hostP0, 2);
+  assert.match(humanL4(report), /PASS \(host: 2 P0\)/);
+  assert.match(humanL4(report), /Exit code is 3/);
+});
+
+test('a failed step outranks a host P0', () => {
+  const report = assembleL4({
+    version: '9.9.9',
+    steps: four({ 'real-host': { data: { p0: 1 } }, 'package-integrity': { verdict: 'fail', exit: 1 } }),
+  });
+  assert.equal(report.summary.status, 'fail');
+  assert.equal(report.summary.ok, false);
 });
 
 test('a failed step blocks the report', () => {
@@ -95,6 +113,31 @@ test('the CLI produces a clean, redacted report in an isolated home', () => {
     assert.equal(report.steps.find((s) => s.id === 'empty-host').verdict, 'pass');
     assert.equal(out.includes(tmp), false, 'the report must not carry an absolute path');
     assert.equal(out.includes(os.userInfo().username), false, 'the report must not carry the username');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the CLI exits 3 when the tool passes but the host has a P0', () => {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'mugendai-l4-p0-'));
+  try {
+    const home = path.join(tmp, 'home');
+    mkdirSync(home, { recursive: true });
+    const missingHome = path.join(tmp, 'no-such-dsh');
+    let failure;
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'mugendai.mjs'), 'l4'], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: 120000,
+        env: { ...process.env, DSH_HOME: missingHome, USERPROFILE: home, HOME: home },
+      });
+    } catch (e) {
+      failure = e;
+    }
+    assert.ok(failure, 'a missing DSH home must not exit 0');
+    assert.equal(failure.status, 3);
+    assert.match(String(failure.stdout), /RESULT: PASS \(host: 1 P0\)/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

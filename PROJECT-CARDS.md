@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F92,Q58,T20 -->
+<!-- deep-ptc:project-cards v1 next=R5,F93,Q58,T21 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=12 updated=2026-12-10T18:36:39.406Z -->
+<!-- card id=features kind=features rev=13 updated=2026-12-11T18:31:50.239Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -30,6 +30,7 @@
 - **F89** methodology plan/verify 已实现：plan 产出 dry-run 动作（config-only 仅限 patch 重复行，其余 none 带 reason），verify 只读比对 evidence 并输出 pass/comparisons/evidence；导出面 3→5，63 测试。
 - **F90** 外部验证报告器：`mugendai l4` 把安装包自检、空 DSH home、本机环境、适配层 probe 四步汇总成 mugendai.l4-report/1，脱敏后可直接回传；适配层缺席记为 skipped 而非失败。
 - **F91** 非管理员安装路径：`npm install --prefix <用户目录>` + 直接调用 bin 即可，无需管理员、不改 PATH；已本地验证（四步 PASS）并写入 docs/L4-PROTOCOL.md 与 L3-EVIDENCE.md（列为 L3 变体，非 L4）。
+- **F92** 三项 P0 修复（0.7.1）：adapters/dsh 纳入清单哈希（17→22 文件，新增覆盖率测试）；新增 verify-artifact 按发布哈希核对字节（0 匹配/1 不匹配/64 用法错）；主机有 P0 时 l4 输出 PASS (host: N P0) 并退出 3。
 
 
 ## Mugendai 待满足需求
@@ -54,7 +55,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=19 updated=2026-12-10T18:36:39.660Z -->
+<!-- card id=tasks kind=tasks rev=20 updated=2026-12-11T18:31:50.533Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -75,3 +76,4 @@
 - **T17** [done] 实现 methodology 的 plan/verify，把 mugendai.plan/1 与 mugendai.verify/1 从草案变成可用导出。 — plan/verify 实现完成：plan 产出 dry-run 动作（patch 重复行→config-only，其余→none+reason），verify 只读比对 evidence 并以 evidence 表达失败；导出面 3→5，63 测试与 check 全绿，文档同步；3324e6b/83c4435 两个提交待推送（PAT 已删）。 (12/11)
 - **T18** [done] 下一步就是 L4 外部验证；继续。 — L4 工具链就绪：mugendai l4 报告命令（72 测试全绿，装 tarball 后 PASS）、docs/L4-PROTOCOL.md、issue 反馈表单；版本 0.7.0 已提交，推送与 npm 发布待授权；L4 本身等一位非作者用户跑一次。 (12/11)
 - **T19** [done] 我目前只有第二dsh可以充当样本，但只能非管理员权限。 — 定性为 L3 非管理员变体（非 L4，因为仍是作者本人操作）：验证并文档化免管理员安装路径（--prefix + 直接调 bin，实测四步 PASS），协议补 no-admin 一节与 L3 说明，CI run 48617907773 全绿；等那台机器实跑后补 L3-EVIDENCE 行。 (12/11)
+- **T20** [done] 复核补丁怎么处理（逐条复现、只修 3 项 P0） — 0.7.1：三项 P0 均先在 0.7.0 上复现再修（适配层未纳入哈希、锁随包发布故 check 只证自洽、主机 P0 仍报 PASS），81 测试全绿，check 22 文件 0 issue；未直接采用外部补丁，9 项 P1/P2 未动。 (12/11)

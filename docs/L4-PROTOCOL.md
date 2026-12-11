@@ -76,13 +76,33 @@ Four steps, and what each one means:
 | real-host | `doctor` against the user's own environment | observed, never judged |
 | adapter-probe | `adapters/dsh/probe.mjs --home <DSH_HOME> --redact` | a valid `mugendai.conflict-report/1` |
 
-Exit code: 0 when no step failed, 1 otherwise. A skipped adapter is a gap the
-report shows, not a failure: adapters are disposable by contract (R2).
+Exit codes:
 
-"real-host is observed, never judged" is deliberate. A user whose own DSH
+| Code | Meaning |
+| --- | --- |
+| 0 | every step passed and the host has no P0 |
+| 3 | the tool passed but the host has at least one P0 |
+| 1 | a step failed: a defect in the package, or an environment it could not read |
+
+A skipped adapter is a gap the report shows, not a failure: adapters are
+disposable by contract (R2).
+
+"real-host is observed, never judged" is deliberate: a user whose own DSH
 install has a P0 is reporting a fact about their machine, not a defect in
-Mugendai; folding that into the verdict would make the report lie about what
-the tool did.
+Mugendai. But an observed fact still has to reach the exit code, or a reader who
+sees PASS stops looking. 0.7.1 therefore returns 3 and prints
+PASS (host: N P0); 0.7.0 returned 0 in that case, which the independent review of
+that version called out (P0-3).
+
+### Confirm the bytes first
+
+The lock inside the package proves internal consistency only: it ships with the
+package and can be regenerated. The release itself is identified by the digest:
+
+    mugendai verify-artifact --file mugendai-0.7.1.tgz --expect <sha256>
+
+Exit 0 is a match, 1 a mismatch, 64 a malformed digest. A package that matches
+its published digest is the only version worth reporting against.
 
 ## What the user sends back
 

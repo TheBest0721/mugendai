@@ -5,6 +5,7 @@
 import { doctor, redact } from '../lib/doctor.mjs';
 import { loadJson } from '../lib/manifest.mjs';
 import { checkProject, makeLock } from '../lib/check.mjs';
+import { normalizeDigest, verifyArtifact } from '../lib/artifact.mjs';
 import { assembleL4, humanL4 } from '../lib/l4.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -209,9 +210,29 @@ try {
     else { console.log(JSON.stringify(redact(r), null, 2)); }
   } else if (cmd === 'l4') {
     const report = await runL4();
-    process.exitCode = report.summary.ok ? 0 : 1;
+    // 0 tool and host pass, 3 tool passes but the host has a P0, 1 a step failed.
+    process.exitCode = report.summary.ok ? (report.summary.hostP0 > 0 ? 3 : 0) : 1;
+  } else if (cmd === 'verify-artifact') {
+    const file = opt('file');
+    const expect = opt('expect');
+    if (!file || !expect) {
+      console.error('verify-artifact: --file <artifact> and --expect <sha256> are required');
+      process.exitCode = 64;
+    } else if (!normalizeDigest(expect)) {
+      console.error('verify-artifact: --expect must be a 64-character hex sha256 digest');
+      process.exitCode = 64;
+    } else {
+      try {
+        const r = await verifyArtifact({ file: path.resolve(file), expect });
+        console.log((r.ok ? 'OK' : 'MISMATCH') + ' — sha256 ' + r.actual);
+        if (!r.ok) { console.error('expected ' + r.expected); process.exitCode = 1; }
+      } catch (e) {
+        console.error('verify-artifact: ' + (e && e.message ? e.message : e));
+        process.exitCode = 1;
+      }
+    }
   } else {
-    console.error('usage: mugendai <doctor|check|evidence|feedback|l4|version> [--json] [--redact] [--log] [--update-lock] [--manifest <file>]');
+    console.error('usage: mugendai <doctor|check|evidence|feedback|l4|verify-artifact|version> [--json] [--redact] [--log] [--update-lock] [--manifest <file>]');
     process.exitCode = 64;
   }
 } catch (e) {

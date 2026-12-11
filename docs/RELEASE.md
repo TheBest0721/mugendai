@@ -23,6 +23,8 @@ This is the only supported release path. It assumes a local checkout on Windows 
 11. Verify the artifact in a temp directory (the tarball is self-contained; test/pack-install.test.mjs guards this):
 
         npm pack
+        node bin/mugendai.mjs verify-artifact --file mugendai-<version>.tgz --expect <sha256>
+        # exit 0: this file is the release. The lock inside cannot prove that; it ships with the package.
         npm install --prefix <tmp>/app ./mugendai-<version>.tgz --no-audit --no-fund
         node <tmp>/app/node_modules/mugendai/bin/mugendai.mjs version
         # prints <version>; anything else means the package is broken
