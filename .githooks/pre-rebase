@@ -1,0 +1,41 @@
+#!/bin/sh
+# mugendai git guard: refuse a rebase that would rewrite published commits.
+#
+# Git runs this before a rebase starts and aborts it when the hook exits
+# non-zero. The escape is documented in git-rebase(1): `git rebase --no-verify`.
+# The reference-transaction guard still sees the resulting ref move, so the
+# escape does not silently rewrite published history.
+#
+#   $1  upstream  the commit the series forks from (empty for --root)
+#   $2  branch    the branch being rebased (absent when rebasing HEAD)
+set -u
+
+upstream="${1:-}"
+branch="${2:-$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)}"
+[ -n "$branch" ] || exit 0
+
+if [ -n "$upstream" ] && git rev-parse --verify --quiet "$upstream^{commit}" >/dev/null 2>&1; then
+  rewrites=$(git rev-list "$upstream..$branch" 2>/dev/null)
+else
+  # --root (or an unresolvable upstream): assume the whole branch.
+  rewrites=$(git rev-list "$branch" 2>/dev/null)
+fi
+[ -n "$rewrites" ] || exit 0
+
+published=$(git rev-list --remotes 2>/dev/null)
+[ -n "$published" ] || exit 0
+
+shared=$(printf '%s\n%s\n' "$rewrites" "$published" | sort | uniq -d)
+[ -n "$shared" ] || exit 0
+
+count=$(printf '%s\n' "$shared" | wc -l | tr -d ' ')
+{
+  printf 'git-guard: REFUSED rebase: %s commit(s) it would rewrite already exist on a remote.\n' "$count"
+  printf '%s\n' "$shared" | head -n 5 | while read -r c; do
+    printf '  %s %s\n' "$(git log -1 --format='%h' "$c" 2>/dev/null)" "$(git log -1 --format='%s' "$c" 2>/dev/null)"
+  done
+  printf 'git-guard: rewriting published history breaks every clone that fetched it.\n'
+  printf 'git-guard: do the work on a new branch: git switch -c <new-branch>\n'
+  printf 'git-guard: a real correction still needs: git rebase --no-verify\n'
+} >&2
+exit 1

@@ -1,0 +1,77 @@
+#!/bin/sh
+# mugendai git guard: last line of defence for branch refs.
+#
+# Git runs this for every reference transaction. Unlike pre-rebase it cannot be
+# bypassed with --no-verify, and unlike a pre-commit hook it sees the branch
+# pointer move rather than the content of one commit. It fires on reset --hard,
+# on the final ref move of a rebase, on amend, and on branch deletion.
+#
+# Two deliberate, narrow escapes (scope them to one command):
+#   ALLOW_REF_DELETE=1   allow a deletion that would orphan commits
+#   ALLOW_REF_REWRITE=1  allow a non-fast-forward move over published commits
+set -u
+
+state="${1:-}"
+[ "$state" = "prepared" ] || exit 0
+
+ZERO=0000000000000000000000000000000000000000
+rc=0
+
+while read -r old new ref; do
+  case "$ref" in refs/heads/*) ;; *) continue ;; esac
+
+  if [ "$new" = "$ZERO" ]; then
+    [ "${ALLOW_REF_DELETE:-0}" = "1" ] && continue
+    # A deletion transaction may carry an all-zero old value (git update-ref -d
+    # and git branch -D both do here). Read the ref itself: at the prepared
+    # state the ref still holds its old value; only the commit removes it.
+    tip="$old"
+    [ "$tip" = "$ZERO" ] && tip=$(git rev-parse --verify --quiet "$ref" 2>/dev/null)
+    [ -n "$tip" ] || continue
+    others=$(git for-each-ref --format='%(refname)' refs/heads refs/remotes refs/tags 2>/dev/null | grep -v -x -F -- "$ref" || true)
+    if [ -n "$others" ]; then
+      orphaned=$(git rev-list "$tip" --not $others 2>/dev/null | head -n 1)
+    else
+      orphaned=$(git rev-list "$tip" 2>/dev/null | head -n 1)
+    fi
+    [ -n "$orphaned" ] || continue
+    {
+      printf 'git-guard: REFUSED delete of %s: it holds commits no other ref reaches.\n' "$ref"
+      printf 'git-guard: merge it first, or force with: ALLOW_REF_DELETE=1 git branch -D <branch>\n'
+    } >&2
+    rc=1
+    continue
+  fi
+
+  # The same all-zero old value can appear on a move that does not pass the
+  # expected value; resolve it from the ref before judging the move.
+  if [ "$old" = "$ZERO" ]; then
+    old=$(git rev-parse --verify --quiet "$ref" 2>/dev/null)
+    [ -n "$old" ] || continue
+  fi
+  git merge-base --is-ancestor "$old" "$new" 2>/dev/null && continue
+
+  dropped=$(git rev-list "$new..$old" 2>/dev/null)
+  [ -n "$dropped" ] || continue
+  published=$(git rev-list --remotes 2>/dev/null)
+  [ -n "$published" ] || continue
+  shared=$(printf '%s\n%s\n' "$dropped" "$published" | sort | uniq -d)
+  [ -n "$shared" ] || continue
+
+  if [ "${ALLOW_REF_REWRITE:-0}" = "1" ]; then
+    printf 'git-guard: ALLOW_REF_REWRITE=1, moving %s off published history.\n' "$ref" >&2
+    continue
+  fi
+
+  count=$(printf '%s\n' "$shared" | wc -l | tr -d ' ')
+  {
+    printf 'git-guard: REFUSED non-fast-forward move of %s: it drops %s published commit(s).\n' "$ref" "$count"
+    printf '%s\n' "$shared" | head -n 5 | while read -r c; do
+      printf '  %s %s\n' "$(git log -1 --format='%h' "$c" 2>/dev/null)" "$(git log -1 --format='%s' "$c" 2>/dev/null)"
+    done
+    printf 'git-guard: a real correction needs: ALLOW_REF_REWRITE=1 <the same command>\n'
+  } >&2
+  rc=1
+done
+
+exit "$rc"

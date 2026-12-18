@@ -1,0 +1,242 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync, cpSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+// The guards are shell hooks, so the only honest test is to run real git
+// commands in throwaway repositories. Nothing here touches the checkout it
+// runs from: every repository lives under os.tmpdir() and is deleted after.
+//
+// What must hold:
+//   * a rewrite of published commits is refused, with or without --no-verify
+//   * local-only work is not slowed down or blocked
+//   * every refusal has exactly one documented escape, and the escape works
+//   * the installer round-trips (install -> check -> uninstall -> check fails)
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HOOKS_DIR = path.join(ROOT, '.githooks').replaceAll('\\', '/');
+
+const home = mkdtempSync(path.join(os.tmpdir(), 'mgd-guards-home-'));
+const globalConfig = path.join(home, 'gitconfig');
+writeFileSync(globalConfig, '');
+const ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: globalConfig,
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_TERMINAL_PROMPT: '0',
+};
+
+function git(cwd, args, env = {}) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...ENV, ...env }, windowsHide: true });
+  return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
+}
+
+function cleanup(base) {
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    // A leftover temp directory is noise, not a test failure.
+  }
+}
+
+function makeRepo() {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'mgd-guards-'));
+  const remote = path.join(base, 'remote.git');
+  const work = path.join(base, 'work');
+  assert.equal(git(base, ['init', '--bare', '-q', 'remote.git']).code, 0);
+  assert.equal(git(base, ['init', '-q', '-b', 'main', 'work']).code, 0);
+  git(work, ['config', 'user.name', 'Guard Test']);
+  git(work, ['config', 'user.email', 'guard@test.invalid']);
+  git(work, ['remote', 'add', 'origin', remote]);
+  return { base, remote, work };
+}
+
+function commit(work, name, message) {
+  writeFileSync(path.join(work, name), message + '\n');
+  assert.equal(git(work, ['add', name]).code, 0);
+  assert.equal(git(work, ['commit', '-q', '-m', message]).code, 0);
+}
+
+function publish(work) {
+  assert.equal(git(work, ['push', '-q', '-u', 'origin', 'main']).code, 0);
+}
+
+function install(work) {
+  assert.equal(git(work, ['config', 'core.hooksPath', HOOKS_DIR]).code, 0);
+}
+
+function head(work) {
+  return git(work, ['rev-parse', 'HEAD']).out.trim();
+}
+
+test('refuses a rebase that rewrites published commits', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    commit(r.work, 'b.txt', 'c2');
+    commit(r.work, 'c.txt', 'c3');
+    commit(r.work, 'd.txt', 'c4');
+    publish(r.work);
+    install(r.work);
+    const out = git(r.work, ['rebase', '--exec', 'true', 'HEAD~3']);
+    assert.notEqual(out.code, 0, 'rebase should have been refused');
+    assert.match(out.err, /REFUSED rebase/);
+    assert.match(out.err, /already exist on a remote/);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('allows a rebase of local-only commits', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    commit(r.work, 'b.txt', 'c2');
+    publish(r.work);
+    commit(r.work, 'c.txt', 'c3');
+    commit(r.work, 'd.txt', 'c4');
+    install(r.work);
+    const out = git(r.work, ['rebase', '--exec', 'true', 'HEAD~2']);
+    assert.equal(out.code, 0, out.err);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('refuses reset --hard over a published commit and leaves the branch alone', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    commit(r.work, 'b.txt', 'c2');
+    publish(r.work);
+    commit(r.work, 'c.txt', 'c3');
+    commit(r.work, 'd.txt', 'c4');
+    publish(r.work);
+    install(r.work);
+    const before = head(r.work);
+    const out = git(r.work, ['reset', '--hard', 'HEAD~1']);
+    assert.notEqual(out.code, 0, 'reset should have been refused');
+    assert.match(out.err, /REFUSED non-fast-forward move/);
+    assert.equal(head(r.work), before, 'branch tip must not move');
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('refuses deleting a branch that holds unique commits', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    install(r.work);
+    git(r.work, ['switch', '-q', '-c', 'backup']);
+    commit(r.work, 'b.txt', 'only-on-backup');
+    git(r.work, ['switch', '-q', 'main']);
+    const out = git(r.work, ['branch', '-D', 'backup']);
+    assert.notEqual(out.code, 0, 'deletion should have been refused');
+    assert.match(out.err, /REFUSED delete of refs\/heads\/backup/);
+    assert.equal(git(r.work, ['rev-parse', '--verify', 'backup']).code, 0);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('allows deleting a fully merged branch', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    install(r.work);
+    git(r.work, ['branch', 'merged']);
+    const out = git(r.work, ['branch', '-D', 'merged']);
+    assert.equal(out.code, 0, out.err);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('allows an ordinary commit', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    install(r.work);
+    commit(r.work, 'b.txt', 'c2');
+    assert.equal(git(r.work, ['log', '-1', '--format=%s']).out.trim(), 'c2');
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('the rewrite escape works for one command only', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    commit(r.work, 'b.txt', 'c2');
+    publish(r.work);
+    commit(r.work, 'c.txt', 'c3');
+    commit(r.work, 'd.txt', 'c4');
+    publish(r.work);
+    install(r.work);
+    const out = git(r.work, ['reset', '--hard', 'HEAD~1'], { ALLOW_REF_REWRITE: '1' });
+    assert.equal(out.code, 0, out.err);
+    assert.equal(git(r.work, ['log', '-1', '--format=%s']).out.trim(), 'c3');
+    const again = git(r.work, ['reset', '--hard', 'HEAD~2']);
+    assert.notEqual(again.code, 0, 'the escape must not persist');
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('refuses a force push and honours its escape', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    commit(r.work, 'b.txt', 'c2');
+    publish(r.work);
+    commit(r.work, 'c.txt', 'c3');
+    publish(r.work);
+    install(r.work);
+    assert.equal(git(r.work, ['reset', '--hard', 'HEAD~1'], { ALLOW_REF_REWRITE: '1' }).code, 0);
+    const refused = git(r.work, ['push', '--force', 'origin', 'main']);
+    assert.notEqual(refused.code, 0, 'force push should have been refused');
+    assert.match(refused.err, /REFUSED non-fast-forward push/);
+    const allowed = git(r.work, ['push', '--force', 'origin', 'main'], { ALLOW_FORCE_PUSH: '1' });
+    assert.equal(allowed.code, 0, allowed.err);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('installer round-trips in a throwaway repository', () => {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'mgd-guards-installer-'));
+  try {
+    mkdirSync(path.join(base, 'scripts'), { recursive: true });
+    cpSync(path.join(ROOT, '.githooks'), path.join(base, '.githooks'), { recursive: true });
+    cpSync(path.join(ROOT, 'scripts', 'git-guards.mjs'), path.join(base, 'scripts', 'git-guards.mjs'));
+    assert.equal(git(base, ['init', '-q', '-b', 'main', '.']).code, 0);
+    git(base, ['config', 'user.name', 'Guard Test']);
+    git(base, ['config', 'user.email', 'guard@test.invalid']);
+    writeFileSync(path.join(base, 'a.txt'), 'a\n');
+    git(base, ['add', 'a.txt']);
+    git(base, ['commit', '-q', '-m', 'c1']);
+
+    const node = (args) => spawnSync(process.execPath, ['scripts/git-guards.mjs', ...args], {
+      cwd: base, encoding: 'utf8', env: ENV, windowsHide: true,
+    });
+
+    assert.equal(node(['install']).status, 0);
+    assert.equal(git(base, ['config', '--get', 'core.hooksPath']).out.trim(), '.githooks');
+    assert.equal(node(['check']).status, 0);
+    assert.equal(node(['uninstall']).status, 0);
+    assert.equal(git(base, ['config', '--get', 'core.hooksPath']).code, 1);
+    assert.equal(node(['check']).status, 1);
+  } finally {
+    cleanup(base);
+  }
+});
