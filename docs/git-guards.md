@@ -75,6 +75,13 @@ A guard that overstates itself is worse than no guard.
 - **Server-side rules are the only protection for other clones.** Enable a
   GitHub ruleset on `main` that blocks force pushes and deletions; the hooks
   protect this working copy, not the remote.
+  **Status 2026-12-19: not configured.** A POST to `/repos/TheBest0721/mugendai/rulesets` returned
+  `403 Resource not accessible by personal access token` (the token has no
+  Administration permission); `GET /branches/main` still says `protected:false`
+  and `GET /rulesets` is empty. Author step: GitHub Settings -> Rules -> Rulesets ->
+  New branch ruleset, target `main`, enforcement Active, add *Restrict deletions*
+  and *Block force pushes*, leave bypass empty. Update this note to active only
+  after the readback says `protected:true`.
 - **The hooks are not shipped to npm consumers.** `package.json#files` does not
   include `.githooks`; they are development guards for this checkout.
 
