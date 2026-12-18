@@ -5,7 +5,7 @@
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=16 updated=2026-12-18T17:03:40.856Z -->
+<!-- card id=features kind=features rev=17 updated=2026-12-18T17:18:15.653Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -32,7 +32,7 @@
 - **F91** 非管理员安装路径：`npm install --prefix <用户目录>` + 直接调用 bin 即可，无需管理员、不改 PATH；已本地验证（四步 PASS）并写入 docs/L4-PROTOCOL.md 与 L3-EVIDENCE.md（列为 L3 变体，非 L4）。
 - **F92** 三项 P0 修复（0.7.1）：adapters/dsh 纳入清单哈希（17→22 文件，新增覆盖率测试）；新增 verify-artifact 按发布哈希核对字节（0 匹配/1 不匹配/64 用法错）；主机有 P0 时 l4 输出 PASS (host: N P0) 并退出 3。
 - **F93** 复核遗留项修复（0.7.2）：doctor 注入 dshHome/mugendaiHome（空主机不再写真实状态目录）、适配层输出按 schema 校验、scripts/ 随包发布且移除空跑的 test 脚本、脱敏保留 bundle 名、check --json 改 lockEnforced、会话遍历封顶 20000、指纹可加盐、--manifest 不再吞后随 flag；docs/REVIEW-0.7.0-RESPONSE.md 记录 12 项处置。
-- **F94** 0.7.2 发布线：git 守卫（.githooks 三钩子 + scripts/git-guards.mjs install|check|uninstall，9 自测）；五类冲突隔离注入测试（6 条）；虚拟 DSH 干净宿主 L2+ 证据（l4 PASS、五类零误报）；中英 release notes v0.7.2 已归档；102 测试在 Node 22/24 全绿，tarball sha256 8085ad9c… 复验通过；一组提交待推送（见 handoff），v0.7.2 尚未发布。
+- **F94** 0.7.2 发布线：git 守卫（.githooks 三钩子 index mode 100755 + scripts/git-guards.mjs install|check|uninstall，10 自测）；五类冲突隔离注入测试（6 条）；虚拟 DSH 干净宿主 L2+ 证据（l4 PASS、五类零误报）；中英 release notes v0.7.2 已归档；103 测试在 Node 22/24 全绿，tarball sha256 8085ad9c… 复验通过。
 
 
 ## Mugendai 待满足需求
