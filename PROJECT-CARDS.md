@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F95,Q59,T23 -->
+<!-- deep-ptc:project-cards v1 next=R5,F95,Q59,T24 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -58,7 +58,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=22 updated=2026-12-18T17:04:22.373Z -->
+<!-- card id=tasks kind=tasks rev=23 updated=2026-12-18T17:22:26.030Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -82,3 +82,4 @@
 - **T20** [done] 复核补丁怎么处理（逐条复现、只修 3 项 P0） — 0.7.1：三项 P0 均先在 0.7.0 上复现再修（适配层未纳入哈希、锁随包发布故 check 只证自洽、主机 P0 仍报 PASS），81 测试全绿，check 22 文件 0 issue；未直接采用外部补丁，9 项 P1/P2 未动。 (12/11)
 - **T21** [done] 继续推进本机可做的 — 0.7.2：复核 12 项逐条复现，第 6 项（CRLF）不成立（.gitattributes eol=lf 已覆盖，autocrlf 克隆实测 check 通过），其余 8 项全部修复并带测试；87 测试全绿，安装包实测 scripts 可用；未采用外部补丁。 (12/12)
 - **T22** [done] 接着 v0.7.2 的进度继续推进 Mugendai：补齐 0.7.x 的正式发布线，并复验发布物与基线。 (12/19)
+- **T23** [done] 用新重置的 GitHub 凭据完成 v0.7.2 正式发布：推送本地 main 的 6 个提交、等 CI 全绿、创建 a (12/19)
