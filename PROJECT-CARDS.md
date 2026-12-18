@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F95,Q59,T24 -->
+<!-- deep-ptc:project-cards v1 next=R5,F95,Q59,T26 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -58,7 +58,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=23 updated=2026-12-18T17:22:26.030Z -->
+<!-- card id=tasks kind=tasks rev=25 updated=2026-12-18T17:56:45.277Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -83,3 +83,5 @@
 - **T21** [done] 继续推进本机可做的 — 0.7.2：复核 12 项逐条复现，第 6 项（CRLF）不成立（.gitattributes eol=lf 已覆盖，autocrlf 克隆实测 check 通过），其余 8 项全部修复并带测试；87 测试全绿，安装包实测 scripts 可用；未采用外部补丁。 (12/12)
 - **T22** [done] 接着 v0.7.2 的进度继续推进 Mugendai：补齐 0.7.x 的正式发布线，并复验发布物与基线。 (12/19)
 - **T23** [done] 用新重置的 GitHub 凭据完成 v0.7.2 正式发布：推送本地 main 的 6 个提交、等 CI 全绿、创建 a (12/19)
+- **T24** [done] 继续推进 Mugendai：完成 v0.7.2 发布后的收尾——提交未归档的 T23 记录、修正 README 里 0. (12/19)
+- **T25** [done] Mugendai v0.7.2 只读异构复核 + 下一步推荐 — 只读复核完成：发布主张总体可信（103/103 复跑、tag 树 sha 逐字节一致、Release/CI 回读相符），发现 6 中危+9 低危「声称与证据差距」；推荐 ③ruleset 先行、②L4 并行、①apply 以修复 M3/M4 为前置，三项最小验收（含 apply 安全边界与回滚）已交付。 (12/19)

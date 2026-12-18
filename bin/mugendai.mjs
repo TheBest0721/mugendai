@@ -7,6 +7,7 @@ import { loadJson } from '../lib/manifest.mjs';
 import { checkProject, makeLock } from '../lib/check.mjs';
 import { normalizeDigest, verifyArtifact } from '../lib/artifact.mjs';
 import { assembleL4, humanL4 } from '../lib/l4.mjs';
+import { validateReport } from '../methodology/conformance/lib.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -157,15 +158,17 @@ async function l4Probe() {
       cwd: ROOT, timeout: 120000, maxBuffer: 64 * 1024 * 1024, windowsHide: true,
     });
     const doc = JSON.parse(stdout);
-    // A report that drifted from its schema must fail, not be read as "zero
-    // conflicts, passed": the shape is the only thing this step can check.
-    if (doc.schema !== 'mugendai.conflict-report/1' || !Array.isArray(doc.conflicts)) {
+    // The whole report must satisfy the same validator the methodology uses, not
+    // just the schema string: a conflict with drifted fields used to read as one
+    // valid conflict and pass. Shape errors fail the step instead of being guessed.
+    const errors = validateReport(doc);
+    if (errors.length) {
       return {
         id: 'adapter-probe',
         verdict: 'fail',
         exit: null,
-        detail: 'probe output does not match mugendai.conflict-report/1 (schema: ' + (doc.schema || 'missing') + ')',
-        data: { schema: doc.schema || null },
+        detail: 'probe output does not match mugendai.conflict-report/1: ' + errors.slice(0, 3).join('; '),
+        data: { schema: doc.schema || null, errors: errors.length },
       };
     }
     const conflicts = doc.conflicts.length;

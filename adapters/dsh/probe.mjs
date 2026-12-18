@@ -27,5 +27,5 @@ const version = JSON.parse(readFileSync(new URL('../../package.json', import.met
 // an absolute path (METHODOLOGY section 3, step 7).
 const patchFlags = patches.map((patch) => ' --patch ' + (redactHome ? '<PATCH>' : patch.file)).join('');
 const command = 'node adapters/dsh/probe.mjs --home ' + (redactHome ? '<DSH_HOME>' : (homeArg || '$DSH_HOME')) + patchFlags;
-const report = await detectDshConflicts(home, { sampledAt: new Date().toISOString(), version, command, patches });
+const report = await detectDshConflicts(home, { sampledAt: new Date().toISOString(), version, command, patches, redact: redactHome });
 console.log(JSON.stringify(report, null, 2));

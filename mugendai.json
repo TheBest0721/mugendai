@@ -1,7 +1,7 @@
 {
   "schema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "contract": "mugendai.contract/1",
   "modules": [
     {
@@ -69,6 +69,15 @@
       ],
       "evidenceLevel": "L1",
       "checks": ["node --check adapters/dsh/lib.mjs", "node --check adapters/dsh/probe.mjs"]
+    },
+    {
+      "id": "scripts",
+      "entry": "scripts/git-guards.mjs",
+      "description": "随包发布的仓库脚本：版本检查、测试入口与 git 守卫；由清单哈希覆盖",
+      "capabilities": { "read": ["."], "write": [".git/config"], "exec": ["git", "node"], "net": [] },
+      "files": ["scripts/run-tests.mjs", "scripts/version-check.mjs", "scripts/git-guards.mjs"],
+      "evidenceLevel": "L1",
+      "checks": ["node --check scripts/run-tests.mjs", "node --check scripts/version-check.mjs", "node --check scripts/git-guards.mjs"]
     }
   ]
 }

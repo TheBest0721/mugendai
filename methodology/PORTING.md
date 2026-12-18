@@ -55,6 +55,8 @@ The reference implementation maps conflicts like this:
 | patch-duplicate-row | config-only | the patch file the conflict names (`profiles/<owner>/cordis.patch.yml`, or `cordis.patch.yml` for the home) |
 | every other conflict | none | null, with a `reason` that says why nothing is automated |
 
+Only a persistent host file has a plan target. A duplicate in an invocation overlay (`owner.ref` = `overlay/<name>`) is not a host path, so it stays a `none` action with a reason saying so; it is never mapped to a made-up `profiles/overlay/...` path.
+
 Two decisions the draft left open: `afterSha256` stays null when the result is unknown (a guessed hash would be a lie), and a conflict without a defined reversible fix becomes a `none` action instead of being dropped, so the plan still accounts for it. `apply` is not implemented: a plan is always `dryRun: true`.
 
 ### 2.3 verify(env) — implemented
@@ -71,6 +73,8 @@ Input: the plan and the before/after detection reports. Output: a `mugendai.veri
 Rules: verify never writes; a failed comparison is evidence with a reason, not an exception.
 
 The reference implementation compares the evidence refs the plan touches. Comparisons outside the plan are marked `expected: false`. `pass` is true only when every planned target changed and nothing outside the plan changed; schema problems and failed comparisons are evidence entries, never exceptions.
+
+Deletion is a change. A planned target present in `before` and absent from `after` is evidence `the planned target is missing after the change` and `pass` is false; a ref present only in `before` is `disappeared outside the plan` (`expected: false`). Absence is never treated as unchanged.
 
 ## 3. Provide a fixture
 

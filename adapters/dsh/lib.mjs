@@ -87,11 +87,17 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   const sampledAt = opts.sampledAt || nowIso();
   const version = opts.version || PACKAGE_VERSION;
   const command = opts.command || ('node adapters/dsh/probe.mjs --home ' + path.relative(process.cwd(), home));
+  // --redact replaces an absolute file:/link: spec with a stable placeholder; the
+  // kernel doctor redaction already did this, the adapter used to leak it in affected[].detail.
+  const detailSpec = (spec) => (opts.redact ? '<path:' + sha(spec).slice(0, 6) + '>' : spec);
   const evidence = [];
   const conflicts = [];
-  // Patch layers in application order; row ids are the only part we can compare
-  // without a YAML parser.
-  const layers = [];
+  // Patch layers, grouped per profile: DSH applies a profile's own patch, then the
+  // home patch, then each --patch overlay. Row ids are the only part we can compare
+  // without a YAML parser. Rows from different profiles are never one stack.
+  const profileLayers = new Map();
+  let homeLayer = null;
+  const overlayLayers = [];
   const hostEvidence = evidenceFor('E-host', 'host', JSON.stringify({ home }), sampledAt);
   evidence.push(hostEvidence);
 
@@ -166,7 +172,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       const patchEv = evidenceFor('E-patch-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchText, sampledAt, 'file-hash');
       evidence.push(patchEv);
       const rowCounts = topLevelPatchRows(patchText);
-      if (rowCounts.size) layers.push({ label: 'profile/' + profile, rows: rowCounts, evidenceId: patchEv.id });
+      if (rowCounts.size) profileLayers.set(profile, { label: 'profile/' + profile, rows: rowCounts, evidenceId: patchEv.id });
       const duplicatedRows = [...rowCounts.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
       if (duplicatedRows.length) {
         conflicts.push(withAffected(conflict(
@@ -245,9 +251,9 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       if (typeof spec !== 'string' || !/^(file|link):/.test(spec)) continue;
       const raw = spec.replace(/^(file|link):/, '');
       const resolved = path.isAbsolute(raw) ? raw : path.resolve(profileDir, raw);
-      if (!(await fileExists(resolved))) missingDeps.push({ ref: dep, detail: spec });
+      if (!(await fileExists(resolved))) missingDeps.push({ ref: dep, detail: detailSpec(spec) });
       const parts = path.dirname(path.normalize(raw)).split(path.sep);
-      if (parts.includes('archive') || parts.includes('Gravestone')) archivedDeps.push({ ref: dep, detail: spec });
+      if (parts.includes('archive') || parts.includes('Gravestone')) archivedDeps.push({ ref: dep, detail: detailSpec(spec) });
     }
     missingDeps.sort((a, b) => a.ref.localeCompare(b.ref));
     archivedDeps.sort((a, b) => a.ref.localeCompare(b.ref));
@@ -303,7 +309,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     const homePatchEv = evidenceFor('E-patch-home', 'cordis.patch.yml', homePatchText, sampledAt, 'file-hash');
     evidence.push(homePatchEv);
     const homeRows = topLevelPatchRows(homePatchText);
-    if (homeRows.size) layers.push({ label: 'home', rows: homeRows, evidenceId: homePatchEv.id });
+    if (homeRows.size) homeLayer = { label: 'home', rows: homeRows, evidenceId: homePatchEv.id };
     const homeDupes = [...homeRows.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
     if (homeDupes.length) {
       conflicts.push(withAffected(conflict(
@@ -339,19 +345,37 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
         command, sampledAt, 'patch-duplicate-row:' + label + ':' + dupes.join(',')
       ), dupes.map((id) => ({ ref: id, detail: 'declared ' + rows.get(id) + ' times' }))));
     }
-    if (rows.size) layers.push({ label, rows, evidenceId: overlayEv.id });
+    if (rows.size) overlayLayers.push({ label, rows, evidenceId: overlayEv.id });
   });
 
-  const rowLayers = new Map();
-  for (const layer of layers) {
-    for (const id of layer.rows.keys()) {
-      if (!rowLayers.has(id)) rowLayers.set(id, []);
-      rowLayers.get(id).push(layer.label);
-    }
+  // One stack per profile: its own patch -> home patch -> overlays. Two profiles
+  // declaring the same row id are independent, not a replacement (M2 of the
+  // 0.7.2 independent review). Identical shared stacks are reported once.
+  const stacks = [];
+  const seenStacks = new Set();
+  const addStack = (stack) => {
+    if (!stack.length) return;
+    const key = stack.map((layer) => layer.label).join('\u0000');
+    if (seenStacks.has(key)) return;
+    seenStacks.add(key);
+    stacks.push(stack);
+  };
+  for (const profile of profiles) {
+    addStack([profileLayers.get(profile), homeLayer, ...overlayLayers].filter(Boolean));
   }
-  const replaced = [...rowLayers.entries()].filter(([, refs]) => refs.length > 1).sort((a, b) => a[0].localeCompare(b[0]));
-  if (replaced.length) {
-    const lastLayer = layers[layers.length - 1];
+  if (!profiles.length) addStack([homeLayer, ...overlayLayers].filter(Boolean));
+
+  for (const stack of stacks) {
+    const rowLayers = new Map();
+    for (const layer of stack) {
+      for (const id of layer.rows.keys()) {
+        if (!rowLayers.has(id)) rowLayers.set(id, []);
+        rowLayers.get(id).push(layer.label);
+      }
+    }
+    const replaced = [...rowLayers.entries()].filter(([, refs]) => refs.length > 1).sort((a, b) => a[0].localeCompare(b[0]));
+    if (!replaced.length) continue;
+    const lastLayer = stack[stack.length - 1];
     conflicts.push(withAffected(conflict(
       'patch-row-replaced', 'patch', 'A later patch layer declares a row id that an earlier layer already defines',
       { kind: 'user', ref: 'patch-layers' }, 'info',
@@ -360,9 +384,10 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       ['Does not parse row values', 'Does not see bundle patch rows'],
       ['Whether the replacement is intentional'],
       { forModel: 'Report the row id and its layers in order; do not judge intent.', forUser: 'Confirm the later layer should replace the earlier declaration.' },
-      command, sampledAt, 'patch-row-replaced:' + replaced.map(([id]) => id).join(',')
+      command, sampledAt, 'patch-row-replaced:' + stack.map((layer) => layer.label).join('|') + ':' + replaced.map(([id]) => id).join(',')
     ), replaced.map(([id, refs]) => ({ ref: id, detail: 'declared in ' + refs.join(' -> ') }))));
   }
+
 
   const sessionFiles = await walkFiles(path.join(home, 'sessions'));
   const compressed = sessionFiles.filter((file) => file.endsWith('.jsonl.zstd'));

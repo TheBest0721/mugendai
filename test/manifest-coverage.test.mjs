@@ -25,7 +25,7 @@ test('every shipped script and adapter descriptor is covered by the manifest', a
   const manifest = await loadJson(path.join(ROOT, 'mugendai.json'));
   const covered = new Set(manifest.modules.flatMap(moduleFiles));
   const missing = [];
-  for (const dir of ['bin', 'lib', 'adapters']) {
+  for (const dir of ['bin', 'lib', 'adapters', 'scripts']) {
     for (const rel of await walk(path.join(ROOT, dir), dir)) {
       if (!rel.endsWith('.mjs') && !rel.endsWith('.json')) continue;
       if (!covered.has(rel)) missing.push(rel);

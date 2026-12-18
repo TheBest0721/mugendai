@@ -26,7 +26,7 @@ This adapter maps the DSH host layout to the host-agnostic methodology. It does 
 
 Without --home it uses DSH_HOME, then the user home .dsh. The output is a mugendai.conflict-report/1 document.
 
-A --patch overlay belongs to one dsh invocation, so the probe cannot discover it afterwards: pass the same files you pass to dsh, in the same order. Row ids are compared across layers (profile patch, home patch, then each overlay); a later layer replaces a row from an earlier one.
+A --patch overlay belongs to one dsh invocation, so the probe cannot discover it afterwards: pass the same files you pass to dsh, in the same order. Row ids are compared across layers (profile patch, home patch, then each overlay); a later layer replaces a row from an earlier one. The comparison is per profile: two different profiles declaring the same row id are not layers of one stack and are not reported as a replacement.
 
 The same file ships inside the published tarball, and it runs unchanged from an installed copy:
 
@@ -34,7 +34,7 @@ The same file ships inside the published tarball, and it runs unchanged from an 
 
 The report records its own provenance: `detection.command` is the invocation above with the home as given, and `subject.version` is read from package.json, so both stay honest when the package version moves.
 
-Before sharing a report outside the machine, add `--redact`. It replaces the home in `detection.command` with `<DSH_HOME>`, because an exported report must not carry an absolute path.
+Before sharing a report outside the machine, add `--redact`. It replaces the home in `detection.command` with `<DSH_HOME>` and an absolute `file:`/`link:` spec in `affected[].detail` with `<path:…>`, because an exported report must not carry an absolute path.
 
 ## Aggregation
 

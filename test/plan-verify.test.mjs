@@ -139,3 +139,32 @@ test('verify reports a bad schema without throwing', () => {
   assert.equal(result.pass, false);
   assert.ok(result.evidence.some((entry) => entry.kind === 'schema'));
 });
+
+test('verify fails when a file outside the plan disappears', () => {
+  const before = patchReport('alpha', sha('a')).doc;
+  before.evidence.push(evidenceFor('cordis.patch.yml', sha('7')));
+  const afterDoc = patchReport('alpha', sha('b')).doc;
+  const result = verify(plan(before), before, afterDoc);
+  assert.equal(result.pass, false, 'a disappeared file is a change outside the plan');
+  const gone = result.comparisons.find((c) => c.ref === 'cordis.patch.yml');
+  assert.ok(gone && gone.expected === false && gone.afterSha256 === null && gone.changed === true);
+  assert.ok(result.evidence.some((e) => e.ref === 'cordis.patch.yml' && /disappear|missing|removed|gone/i.test(e.reason || '')));
+});
+
+test('verify fails when the planned target is gone after the change', () => {
+  const before = patchReport('alpha', sha('a')).doc;
+  const afterDoc = report([], []);
+  const result = verify(plan(before), before, afterDoc);
+  assert.equal(result.pass, false, 'a deleted target is not a completed change');
+  assert.ok(result.evidence.some((e) => e.kind === 'comparison' && e.ref === 'profiles/alpha/cordis.patch.yml' && /missing|gone|disappear/i.test(e.reason || '')));
+});
+
+test('an invocation overlay duplicate is not planned against a fake host path', () => {
+  const ev = evidenceFor('overlay/ov.yml', sha('e'));
+  const doc = report([conflict('patch-duplicate-row', 'overlay/ov.yml', ev.id)], [ev]);
+  const action = plan(doc).actions[0];
+  assert.equal(action.kind, 'none');
+  assert.equal(action.target, null);
+  assert.equal(action.backupRef, null);
+  assert.equal(action.beforeSha256, null);
+});

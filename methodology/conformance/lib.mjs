@@ -189,8 +189,10 @@ const VERIFY_SCHEMA = 'mugendai.verify/1';
 function patchTargetFor(conflict) {
   const owner = conflict.owner && conflict.owner.ref;
   if (owner === 'home') return 'cordis.patch.yml';
-  if (typeof owner === 'string' && owner) return 'profiles/' + owner + '/cordis.patch.yml';
-  return null;
+  // An invocation overlay is labelled "overlay/<basename>" and is not a host file.
+  // It has no persistent target: planning one would invent a path under profiles/.
+  if (typeof owner !== 'string' || !owner || owner.includes('/') || owner.includes('\\') || owner === '.' || owner === '..') return null;
+  return 'profiles/' + owner + '/cordis.patch.yml';
 }
 
 function reasonFor(conflict) {
@@ -204,6 +206,7 @@ function reasonFor(conflict) {
     case 'host-version-unknown': return 'An unknown version stays unknown; the plan does not guess one.';
     case 'session-compressed': return 'Sessions are read-only input; the plan does not decompress them.';
     case 'profile-backup': return 'Backups are the owner\'s data; the plan does not delete them.';
+    case 'patch-duplicate-row': return 'The duplicate row is in a --patch overlay; it exists only for that invocation and the host has no file to rewrite.';
     default: return 'No reversible action is defined for this conflict.';
   }
 }
@@ -212,18 +215,20 @@ function plannedAction(conflict, report, index) {
   const id = 'plan:' + conflict.id + ':' + (conflict.owner && conflict.owner.ref ? conflict.owner.ref : index);
   if (conflict.id === 'patch-duplicate-row') {
     const target = patchTargetFor(conflict);
-    const evidence = (report.evidence || []).find((entry) => entry.ref === target);
-    return {
-      id,
-      kind: 'config-only',
-      target,
-      beforeSha256: evidence ? evidence.sha256 : null,
-      afterSha256: null,
-      backupRef: target + '.mugendai.bak',
-      rollbackCmd: 'restore ' + target + '.mugendai.bak -> ' + target,
-      blastRadius: conflict.owner && conflict.owner.ref === 'home' ? 'host' : 'profile',
-      dryRun: true,
-    };
+    if (target !== null) {
+      const evidence = (report.evidence || []).find((entry) => entry.ref === target);
+      return {
+        id,
+        kind: 'config-only',
+        target,
+        beforeSha256: evidence ? evidence.sha256 : null,
+        afterSha256: null,
+        backupRef: target + '.mugendai.bak',
+        rollbackCmd: 'restore ' + target + '.mugendai.bak -> ' + target,
+        blastRadius: conflict.owner && conflict.owner.ref === 'home' ? 'host' : 'profile',
+        dryRun: true,
+      };
+    }
   }
   return {
     id,
@@ -280,6 +285,7 @@ export function verify(planDoc, before, after) {
     const changed = beforeSha !== afterSha;
     comparisons.push({ ref: target, beforeSha256: beforeSha, afterSha256: afterSha, changed, expected: true });
     if (!changed) evidence.push({ kind: 'comparison', ref: target, reason: 'the planned change did not happen' });
+    else if (afterSha === null) evidence.push({ kind: 'comparison', ref: target, reason: 'the planned target is missing after the change' });
   }
 
   for (const [ref, afterSha] of afterByRef) {
@@ -288,6 +294,16 @@ export function verify(planDoc, before, after) {
     if (beforeSha === afterSha) continue;
     comparisons.push({ ref, beforeSha256: beforeSha, afterSha256: afterSha, changed: true, expected: false });
     evidence.push({ kind: 'comparison', ref, reason: 'changed outside the plan' });
+  }
+
+  // A ref that is in the before report and absent from the after report was deleted.
+  // The loop above only walks the after side, so a deletion used to pass silently.
+  // Absent means null, never 'unchanged'.
+  for (const [ref, beforeSha] of beforeByRef) {
+    if (afterByRef.has(ref)) continue;
+    if (planned.has(ref)) continue; // already reported as a missing planned target above
+    comparisons.push({ ref, beforeSha256: beforeSha, afterSha256: null, changed: true, expected: false });
+    evidence.push({ kind: 'comparison', ref, reason: 'disappeared outside the plan' });
   }
 
   const failed = evidence.length > 0;

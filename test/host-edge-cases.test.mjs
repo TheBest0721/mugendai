@@ -332,6 +332,45 @@ test('probe --redact keeps the home path out of an exported report', async () =>
   }
 });
 
+test('probe --redact also scrubs an absolute file: spec in affected detail', async () => {
+  const home = await scratch();
+  try {
+    const secret = path.join(home, 'Secret Folder', 'my pkg');
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: { ghost: 'file:' + secret }, dsh: { profile: { bundles: [] } },
+    }));
+    const plain = await runProbe(home);
+    assert.ok(JSON.stringify(plain).includes('Secret Folder'), 'the plain report names the missing target');
+    const redacted = await runProbe(home, ['--redact']);
+    const text = JSON.stringify(redacted);
+    assert.ok(!text.includes('Secret Folder'), 'the redacted report must not carry the absolute spec path');
+    assert.ok(!text.includes(home), 'the redacted report must not carry the home path');
+    const missing = redacted.conflicts.find((c) => c.id === 'file-dep-missing');
+    assert.ok(missing, 'the conflict itself must survive redaction');
+    assert.match(missing.affected[0].detail, /^<path:[0-9a-f]{6}>$/);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('the same row id in two different profiles is not a replacement', async () => {
+  const home = await scratch();
+  try {
+    for (const name of ['alpha', 'beta']) {
+      await put(path.join(home, 'profiles', name, 'package.json'), JSON.stringify({
+        name, dependencies: {}, dsh: { profile: { bundles: [] } },
+      }));
+      await put(path.join(home, 'profiles', name, 'cordis.patch.yml'), '- id: shared\n  disabled: false\n');
+    }
+    const report = await runProbe(home);
+    assert.equal(report.conflicts.filter((c) => c.id === 'patch-row-replaced').length, 0,
+      'rows in different profiles live in different layer stacks');
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test('a state directory blocked by a file is a warning, not a crash', async () => {
   const home = await scratch();
   try {
