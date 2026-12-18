@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F95,Q59,T26 -->
+<!-- deep-ptc:project-cards v1 next=R5,F96,Q60,T26 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=18 updated=2026-12-18T17:20:48.197Z -->
+<!-- card id=features kind=features rev=19 updated=2026-12-18T18:15:00.070Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -33,10 +33,11 @@
 - **F92** 三项 P0 修复（0.7.1）：adapters/dsh 纳入清单哈希（17→22 文件，新增覆盖率测试）；新增 verify-artifact 按发布哈希核对字节（0 匹配/1 不匹配/64 用法错）；主机有 P0 时 l4 输出 PASS (host: N P0) 并退出 3。
 - **F93** 复核遗留项修复（0.7.2）：doctor 注入 dshHome/mugendaiHome（空主机不再写真实状态目录）、适配层输出按 schema 校验、scripts/ 随包发布且移除空跑的 test 脚本、脱敏保留 bundle 名、check --json 改 lockEnforced、会话遍历封顶 20000、指纹可加盐、--manifest 不再吞后随 flag；docs/REVIEW-0.7.0-RESPONSE.md 记录 12 项处置。
 - **F94** 0.7.2 已发布（tag 7a588ea，GitHub Release 488232184）：git 守卫（.githooks 三钩子 100755 + scripts/git-guards.mjs，10 自测）；五类冲突隔离注入测试（6 条）；虚拟 DSH 干净宿主 L2+ 证据（l4 PASS）；中英 release notes；103 测试在 Node 22/24 全绿；CI run 50347830040 四 job 绿（dcf65bc 修了 Linux hook 可执行位）。
+- **F95** 0.7.3：按 qwen4-max 复核修 6 项中危（M1 --redact 擦 spec；M2 patch-row-replaced 按 profile 独立栈；M3 verify 删目标判 fail；M4 overlay 不产假 target；M5 l4 用 validateReport；M6 scripts 3 文件进 manifest → 25 文件）；109 测试 Node 22/24 全绿；Release 488294912，tag 512606c，asset sha256 0239e27f…e056；ruleset 因 403 未配置。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=13 updated=2026-12-18T17:20:48.323Z -->
+<!-- card id=requirements kind=requirements rev=14 updated=2026-12-18T18:15:00.194Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -46,6 +47,7 @@
 - **Q56** [done] methodology 文档只承诺 detect。
 - **Q57** [done] bundle 自身 dsh.bundle.patch 已在已安装 bundle 上校验并报 bundle-patch-missing（v0.6.2）。
 - **Q58** [done] v0.7.2 已发布（2026-12-19）：tag 7a588ea、GitHub Release 488232184，正文与 notes 一致；CI run 50347830040 四 job 绿。
+- **Q59** GitHub main ruleset 未配置：POST /rulesets 返回 403 Resource not accessible by personal access token（当前凭据无 Administration）。需作者在网页设置：target main，deletion + non_fast_forward，bypass 空。
 
 
 ## Mugendai 项目约定
