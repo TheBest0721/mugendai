@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F96,Q60,T26 -->
+<!-- deep-ptc:project-cards v1 next=R5,F96,Q60,T27 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=19 updated=2026-12-18T18:15:00.070Z -->
+<!-- card id=features kind=features rev=20 updated=2026-12-18T18:35:45.375Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -33,11 +33,11 @@
 - **F92** 三项 P0 修复（0.7.1）：adapters/dsh 纳入清单哈希（17→22 文件，新增覆盖率测试）；新增 verify-artifact 按发布哈希核对字节（0 匹配/1 不匹配/64 用法错）；主机有 P0 时 l4 输出 PASS (host: N P0) 并退出 3。
 - **F93** 复核遗留项修复（0.7.2）：doctor 注入 dshHome/mugendaiHome（空主机不再写真实状态目录）、适配层输出按 schema 校验、scripts/ 随包发布且移除空跑的 test 脚本、脱敏保留 bundle 名、check --json 改 lockEnforced、会话遍历封顶 20000、指纹可加盐、--manifest 不再吞后随 flag；docs/REVIEW-0.7.0-RESPONSE.md 记录 12 项处置。
 - **F94** 0.7.2 已发布（tag 7a588ea，GitHub Release 488232184）：git 守卫（.githooks 三钩子 100755 + scripts/git-guards.mjs，10 自测）；五类冲突隔离注入测试（6 条）；虚拟 DSH 干净宿主 L2+ 证据（l4 PASS）；中英 release notes；103 测试在 Node 22/24 全绿；CI run 50347830040 四 job 绿（dcf65bc 修了 Linux hook 可执行位）。
-- **F95** 0.7.3：按 qwen4-max 复核修 6 项中危（M1 --redact 擦 spec；M2 patch-row-replaced 按 profile 独立栈；M3 verify 删目标判 fail；M4 overlay 不产假 target；M5 l4 用 validateReport；M6 scripts 3 文件进 manifest → 25 文件）；109 测试 Node 22/24 全绿；Release 488294912，tag 512606c，asset sha256 0239e27f…e056；ruleset 因 403 未配置。
+- **F95** 0.7.3：按 qwen4-max 复核修 6 项中危（M1 --redact 擦 spec；M2 patch-row-replaced 按 profile 独立栈；M3 verify 删目标判 fail；M4 overlay 不产假 target；M5 l4 用 validateReport；M6 scripts 3 文件进 manifest → 25 文件）；109 测试 Node 22/24 全绿；Release 488294912，tag 512606c，asset sha256 0239e27f…e056。main ruleset Protect main history（id 29929384）已生效：deletion + non_fast_forward、bypass 空、protected:true。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=14 updated=2026-12-18T18:15:00.194Z -->
+<!-- card id=requirements kind=requirements rev=15 updated=2026-12-18T18:35:45.506Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -47,7 +47,7 @@
 - **Q56** [done] methodology 文档只承诺 detect。
 - **Q57** [done] bundle 自身 dsh.bundle.patch 已在已安装 bundle 上校验并报 bundle-patch-missing（v0.6.2）。
 - **Q58** [done] v0.7.2 已发布（2026-12-19）：tag 7a588ea、GitHub Release 488232184，正文与 notes 一致；CI run 50347830040 四 job 绿。
-- **Q59** GitHub main ruleset 未配置：POST /rulesets 返回 403 Resource not accessible by personal access token（当前凭据无 Administration）。需作者在网页设置：target main，deletion + non_fast_forward，bypass 空。
+- **Q59** [done] GitHub main ruleset 已配置并验证（2026-12-19）：Protect main history id 29929384，target refs/heads/main，enforcement active，deletion + non_fast_forward，bypass 空；/branches/main protected:true；docs/git-guards.md 已更新。
 
 
 ## Mugendai 项目约定
@@ -60,7 +60,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=25 updated=2026-12-18T17:56:45.277Z -->
+<!-- card id=tasks kind=tasks rev=26 updated=2026-12-18T18:31:00.502Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -87,3 +87,4 @@
 - **T23** [done] 用新重置的 GitHub 凭据完成 v0.7.2 正式发布：推送本地 main 的 6 个提交、等 CI 全绿、创建 a (12/19)
 - **T24** [done] 继续推进 Mugendai：完成 v0.7.2 发布后的收尾——提交未归档的 T23 记录、修正 README 里 0. (12/19)
 - **T25** [done] Mugendai v0.7.2 只读异构复核 + 下一步推荐 — 只读复核完成：发布主张总体可信（103/103 复跑、tag 树 sha 逐字节一致、Release/CI 回读相符），发现 6 中危+9 低危「声称与证据差距」；推荐 ③ruleset 先行、②L4 并行、①apply 以修复 M3/M4 为前置，三项最小验收（含 apply 安全边界与回滚）已交付。 (12/19)
+- **T26** [done] 按 qwen4-max 复核报告处置 v0.7.2 的 6 项中危发现并按它的顺序推进：先 GitHub ruleset (12/19)
