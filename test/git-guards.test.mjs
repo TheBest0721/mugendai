@@ -240,3 +240,14 @@ test('installer round-trips in a throwaway repository', () => {
     cleanup(base);
   }
 });
+
+// Git for Windows runs a hook from its shebang whatever the mode, so a 100644
+// hook passes every test on Windows and is silently ignored on Linux. Pin the
+// mode in the index: a POSIX checkout needs the executable bit to run a hook.
+test('the hook files are executable in the git index', () => {
+  const r = git(ROOT, ['ls-files', '-s', '.githooks']);
+  assert.equal(r.code, 0, r.err);
+  const rows = r.out.trim().split(/\r?\n/).filter(Boolean);
+  assert.equal(rows.length, 3, 'expected the three hooks, got: ' + rows.join(' | '));
+  for (const row of rows) assert.match(row, /^100755 /, 'POSIX git ignores a non-executable hook: ' + row);
+});
