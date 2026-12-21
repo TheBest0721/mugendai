@@ -2,7 +2,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+const sha = (value) => crypto.createHash('sha256').update(Buffer.isBuffer(value) ? value : String(value)).digest('hex');
 const nowIso = () => new Date().toISOString();
 
 // The methodology is versioned independently of the product that ships it, so the
@@ -11,8 +11,13 @@ export const METHODOLOGY_VERSION = 'mugendai.methodology/1';
 
 const stripBom = (text) => (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
 
-async function readJson(file) {
-  try { return JSON.parse(stripBom(await readFile(file, 'utf8'))); } catch { return null; }
+// Keep the bytes read from disk beside the parsed value: evidence labelled
+// file-hash must hash those bytes, never a re-serialisation of the object.
+async function readJsonFile(file) {
+  try {
+    const raw = await readFile(file);
+    return { value: JSON.parse(stripBom(raw.toString('utf8'))), raw };
+  } catch { return null; }
 }
 
 async function listDirs(dir) {
@@ -41,10 +46,11 @@ export async function detectConflicts(root, opts = {}) {
   const sampledAt = opts.sampledAt || nowIso();
   const version = opts.version || METHODOLOGY_VERSION;
   const command = 'node methodology/conformance/run.mjs --root ' + path.relative(process.cwd(), root);
-  const host = (await readJson(path.join(root, 'host.json'))) || {};
+  const hostFile = await readJsonFile(path.join(root, 'host.json'));
+  const host = hostFile?.value || {};
   const evidence = [];
   const conflicts = [];
-  const hostEvidence = evidenceFor('E-host', 'host.json', JSON.stringify(host), sampledAt);
+  const hostEvidence = evidenceFor('E-host', 'host.json', hostFile ? hostFile.raw : JSON.stringify(host), sampledAt);
   evidence.push(hostEvidence);
 
   if (!host.version) {
@@ -68,9 +74,10 @@ export async function detectConflicts(root, opts = {}) {
 
   for (const profile of profiles) {
     const rel = 'profiles/' + profile + '/package.json';
-    const pkg = await readJson(path.join(root, rel));
-    if (!pkg) continue;
-    const ev = evidenceFor('E-' + profile, rel, JSON.stringify(pkg), sampledAt);
+    const pkgFile = await readJsonFile(path.join(root, rel));
+    if (!pkgFile || !pkgFile.value) continue;
+    const pkg = pkgFile.value;
+    const ev = evidenceFor('E-' + profile, rel, pkgFile.raw, sampledAt);
     evidence.push(ev);
 
     const seenBundles = new Set();
@@ -250,7 +257,21 @@ function plannedAction(conflict, report, index) {
 export function plan(report, opts = {}) {
   const errors = validateReport(report);
   if (errors.length) throw new Error('plan needs a valid conflict report: ' + errors.join('; '));
-  const actions = (report.conflicts || []).map((conflict, index) => plannedAction(conflict, report, index));
+  // Owner refs are labels, not identities (two --patch overlays can share a
+  // basename). Keep the natural id for the first action and suffix later collisions
+  // so every action has a deterministic, unique id within the document.
+  const usedIds = new Set();
+  const actions = (report.conflicts || []).map((conflict, index) => {
+    const action = plannedAction(conflict, report, index);
+    let id = action.id;
+    if (usedIds.has(id)) {
+      let ordinal = 2;
+      while (usedIds.has(id + '#' + ordinal)) ordinal += 1;
+      id = id + '#' + ordinal;
+    }
+    usedIds.add(id);
+    return { ...action, id };
+  });
   return {
     schema: PLAN_SCHEMA,
     generatedAt: opts.generatedAt || nowIso(),
@@ -309,4 +330,3 @@ export function verify(planDoc, before, after) {
   const failed = evidence.length > 0;
   return { schema: VERIFY_SCHEMA, pass: !failed, comparisons, evidence };
 }
-

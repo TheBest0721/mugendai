@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, cp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, cp, rm, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,32 @@ test('toy host produces the expected conflict set', async () => {
   }
   assert.equal(report.conflicts.length, 4);
   assert.deepEqual(validateReport(report), []);
+});
+
+test('toy-host file-hash evidence hashes raw bytes and notices whitespace', async () => {
+  const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  const report = await detectConflicts(FIXTURE, { sampledAt: '2026-12-09T00:00:00.000Z' });
+  const fileEvidence = report.evidence.filter((entry) => entry.kind === 'file-hash');
+  assert.equal(fileEvidence.length, 3);
+  for (const entry of fileEvidence) {
+    const raw = await readFile(path.join(FIXTURE, entry.ref));
+    assert.equal(entry.sha256, digest(raw), entry.ref + ' must match sha256 of the bytes on disk');
+  }
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'mgd-methodology-bytes-'));
+  try {
+    await cp(FIXTURE, tmp, { recursive: true });
+    const hostFile = path.join(tmp, 'host.json');
+    const before = await detectConflicts(tmp, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    const original = await readFile(hostFile);
+    await writeFile(hostFile, original.toString('utf8') + '\n');
+    const changed = await detectConflicts(tmp, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    const beforeHash = before.evidence.find((entry) => entry.ref === 'host.json').sha256;
+    const afterHash = changed.evidence.find((entry) => entry.ref === 'host.json').sha256;
+    assert.notEqual(afterHash, beforeHash, 'a byte-level JSON formatting change must move the file hash');
+    assert.equal(afterHash, digest(await readFile(hostFile)));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 });
 
 test('methodology survives deleting adapters', async () => {

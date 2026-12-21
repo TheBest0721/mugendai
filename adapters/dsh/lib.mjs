@@ -31,15 +31,28 @@ async function isDirectory(dir) {
   try { return (await stat(dir)).isDirectory(); } catch { return false; }
 }
 
-async function walkFiles(dir, out = []) {
-  let entries;
-  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return out; }
-  for (const entry of entries) {
-    const next = path.join(dir, entry.name);
-    if (entry.isDirectory()) await walkFiles(next, out);
-    else out.push(next);
+// The session tree is user data with no size contract. Stop after a fixed
+// number of files, in a deterministic order, and report that the count is a
+// lower bound; an unbounded walk can keep a probe busy for minutes or longer.
+export const SESSION_FILE_LIMIT = 20000;
+async function walkFiles(dir, limit = SESSION_FILE_LIMIT) {
+  const files = [];
+  let truncated = false;
+  async function walk(current) {
+    if (truncated) return;
+    let entries;
+    try { entries = await readdir(current, { withFileTypes: true }); } catch { return; }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const entry of entries) {
+      if (truncated) return;
+      const next = path.join(current, entry.name);
+      if (entry.isDirectory()) { await walk(next); continue; }
+      if (files.length >= limit) { truncated = true; return; }
+      files.push(next);
+    }
   }
-  return out;
+  await walk(dir);
+  return { files, truncated };
 }
 
 // kind 'file-hash' must hash the bytes on disk, not a re-serialisation of the
@@ -389,21 +402,41 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   }
 
 
-  const sessionFiles = await walkFiles(path.join(home, 'sessions'));
-  const compressed = sessionFiles.filter((file) => file.endsWith('.jsonl.zstd'));
-  if (compressed.length) {
-    const sessionEvidence = evidenceFor('E-sessions', 'sessions', String(compressed.length), sampledAt);
+  const sessionLimit = Number.isInteger(opts.sessionFileLimit) && opts.sessionFileLimit > 0 ? opts.sessionFileLimit : SESSION_FILE_LIMIT;
+  const sessionScan = await walkFiles(path.join(home, 'sessions'), sessionLimit);
+  const compressed = sessionScan.files.filter((file) => file.endsWith('.jsonl.zstd'));
+  if (compressed.length || sessionScan.truncated) {
+    const scanSeed = 'compressed=' + compressed.length + ';truncated=' + sessionScan.truncated + ';limit=' + sessionLimit;
+    const sessionEvidence = evidenceFor('E-sessions', 'sessions', scanSeed, sampledAt);
     evidence.push(sessionEvidence);
-    conflicts.push(conflict(
-      'session-compressed', 'session', 'Session files are zstd-compressed',
-      { kind: 'host', ref: 'sessions' }, 'info',
-      { claim: 'Counts compressed sessions without reading them', status: 'verified', evidenceRef: sessionEvidence.id },
-      { text: 'Compressed sessions are reported, not parsed', scope: 'read-only probe', evidenceRef: sessionEvidence.id, comparable: false },
-      ['Does not decompress or search session bodies'],
-      ['Whether any session is needed for this task'],
-      { forModel: 'Report the count; do not read session bodies.', forUser: 'Use a decompressor if session search is required.' },
-      command, sampledAt, 'session-compressed'
-    ));
+    if (compressed.length) {
+      conflicts.push(conflict(
+        'session-compressed', 'session',
+        sessionScan.truncated
+          ? 'Session scan reached its file cap; zstd-compressed sessions were observed, but the count is a lower bound'
+          : 'Session files are zstd-compressed',
+        { kind: 'host', ref: 'sessions' }, 'info',
+        { claim: 'Counts compressed sessions without reading them, and marks a capped scan', status: 'verified', evidenceRef: sessionEvidence.id },
+        { text: 'Compressed sessions are reported, not parsed', scope: 'read-only probe', evidenceRef: sessionEvidence.id, comparable: false },
+        ['Does not decompress or search session bodies', 'Does not count files beyond the scan cap'],
+        ['Whether any session is needed for this task', 'Whether more compressed sessions exist beyond the cap'],
+        { forModel: 'Report the count and whether the scan was capped; do not read session bodies or call a capped count total.', forUser: 'Use a decompressor if session search is required.' },
+        command, sampledAt, 'session-compressed:' + scanSeed
+      ));
+    }
+    if (sessionScan.truncated) {
+      conflicts.push(conflict(
+        'session-scan-truncated', 'session',
+        'Session tree scan stopped at its ' + sessionLimit + '-file cap; session counts are lower bounds',
+        { kind: 'host', ref: 'sessions' }, 'info',
+        { claim: 'Stops the session walk at a fixed file cap and reports that it was shortened', status: 'verified', evidenceRef: sessionEvidence.id },
+        { text: 'A very large session tree cannot make the probe walk without bound', scope: 'read-only probe', evidenceRef: sessionEvidence.id, comparable: false },
+        ['Does not count files beyond the cap', 'Does not inspect session bodies'],
+        ['How many session files exist beyond the cap'],
+        { forModel: 'Report that the scan was truncated; do not present the observed count as total.', forUser: 'Use a dedicated filesystem inventory if an exact total is needed.' },
+        command, sampledAt, 'session-scan-truncated:' + sessionLimit
+      ));
+    }
   }
 
   if (!hostVersion) {

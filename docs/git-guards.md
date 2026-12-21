@@ -67,6 +67,8 @@ A guard that overstates itself is worse than no guard.
   intent.
 - **`pre-rebase` trusts remote-tracking refs.** Fetch before relying on it; a
   stale `origin/main` narrows its view.
+- **`pre-rebase` is conservative when Git could fast-forward.** It refuses when the candidate replay range overlaps published commits, because the hook cannot know whether the replay will rewrite hashes. A same-base `--exec` replay may only fast-forward; `git rebase --no-verify` lets that harmless case through, and `reference-transaction` still judges the actual ref move. A true `--onto` rewrite with `--no-verify` is refused, as the tests pin.
+- **A refused rebase can leave a detached HEAD.** When `reference-transaction` rejects the final move, `refs/heads/main` (and every published commit) is unchanged, but Git may leave `HEAD` detached at the replayed commits. Run `git rebase --abort` (or switch back to the untouched branch) before doing anything else; the true-rewrite regression checks that abort restores the original tip on `main`.
 - **The ref guard resolves a zero old value from the ref itself.** `git
   update-ref -d` and `git branch -D` pass an all-zero old value to the hook, so
   the deletion check reads the ref directly at the prepared state.
@@ -92,8 +94,11 @@ node --test test/git-guards.test.mjs
 ```
 
 The tests build throwaway repositories under the OS temp directory and assert
-refuse/allow for: rebasing published commits, rebasing local-only commits,
-`reset --hard` over a published commit, deleting a branch with unique commits,
-deleting a merged branch, an ordinary commit, the rewrite escape, a force push
-with and without its escape, and the installer round-trip. They never touch a
-real repository.
+refuse/allow for: a replay range overlapping published commits, a harmless
+fast-forward replay through `--no-verify`, a true `--onto` rewrite refused even
+with `--no-verify` (branch ref unchanged, detached HEAD abort restores it),
+rebasing local-only commits, `reset --hard` over a published
+commit, deleting a branch with unique commits, deleting a merged branch, an
+ordinary commit, each rewrite/delete/force-push escape with its refusal, a force
+push with and without its escape, and the installer round-trip plus config-lock
+failure paths. They never touch a real repository.

@@ -24,12 +24,23 @@ const HOOKS_DIR = path.join(ROOT, '.githooks');
 const HOOKS = ['pre-rebase', 'reference-transaction', 'pre-push'];
 const TARGET = '.githooks';
 
-function git(args) {
+function gitResult(args) {
   try {
-    return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
+    const stdout = execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return { ok: true, stdout: String(stdout).trim(), stderr: '' };
+  } catch (error) {
+    return { ok: false, stdout: '', stderr: error && error.stderr ? String(error.stderr).trim() : '' };
   }
+}
+
+function git(args) {
+  const result = gitResult(args);
+  return result.ok ? result.stdout : null;
+}
+
+function writeFailure(key, result) {
+  console.error('git-guards: failed to update ' + key + (result.stderr ? ' — ' + result.stderr : ''));
+  process.exit(1);
 }
 
 function usage() {
@@ -65,7 +76,11 @@ function install(force) {
     console.error('git-guards: rerun with --force to replace it');
     process.exit(1);
   }
-  git(['config', 'core.hooksPath', TARGET]);
+  const write = gitResult(['config', 'core.hooksPath', TARGET]);
+  // A failed git config write used to be swallowed and followed by a success
+  // line. Verify the value the next process will actually read before claiming
+  // the guards are installed.
+  if (!write.ok || hooksPath() !== TARGET) writeFailure('core.hooksPath', write);
   for (const name of HOOKS) {
     try {
       chmodSync(path.join(HOOKS_DIR, name), 0o755);
@@ -108,7 +123,8 @@ function uninstall() {
     console.log('git-guards: nothing to remove (core.hooksPath is ' + (current === null ? 'unset' : '"' + current + '"') + ')');
     return;
   }
-  git(['config', '--unset', 'core.hooksPath']);
+  const write = gitResult(['config', '--unset', 'core.hooksPath']);
+  if (!write.ok || hooksPath() !== null) writeFailure('core.hooksPath', write);
   console.log('git-guards: removed core.hooksPath; hooks are no longer active in this clone');
 }
 

@@ -168,3 +168,17 @@ test('an invocation overlay duplicate is not planned against a fake host path', 
   assert.equal(action.backupRef, null);
   assert.equal(action.beforeSha256, null);
 });
+
+test('two same-basename overlays get distinct stable plan action ids', () => {
+  const ev = evidenceFor('overlay/ov.yml', sha('e'));
+  const doc = report([
+    conflict('patch-duplicate-row', 'overlay/ov.yml', ev.id),
+    conflict('patch-duplicate-row', 'overlay/ov.yml', ev.id),
+  ], [ev]);
+  const actions = plan(doc).actions;
+  assert.equal(actions.length, 2);
+  const ids = actions.map((action) => action.id);
+  assert.equal(new Set(ids).size, ids.length, 'plan action ids must be unique: ' + ids.join(", "));
+  assert.equal(ids[1], ids[0] + '#2', 'the later collision keeps the natural id and adds an ordinal');
+  assert.deepEqual(actions.map((action) => action.kind), ['none', 'none']);
+});

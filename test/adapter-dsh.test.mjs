@@ -84,3 +84,30 @@ test('dsh adapter detects read-only conflicts', { skip: !hasAdapter }, async () 
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test('adapter caps the session walk and marks the observed count as a lower bound', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'mgd-session-cap-'));
+  try {
+    const dir = path.join(home, 'sessions', 's1');
+    await mkdir(dir, { recursive: true });
+    for (const name of ['00.jsonl.zstd', '01.jsonl.zstd', '02.jsonl.zstd', '03.jsonl.zstd']) {
+      await writeFile(path.join(dir, name), 'zstd');
+    }
+    const { detectDshConflicts } = await import(pathToFileURL(ADAPTER).href);
+    const capped = await detectDshConflicts(home, { sampledAt: '2026-12-09T00:00:00.000Z', sessionFileLimit: 2 });
+    const truncated = capped.conflicts.find((conflict) => conflict.id === 'session-scan-truncated');
+    assert.ok(truncated, 'a capped scan must be visible as its own observation');
+    assert.match(truncated.summary, /2-file cap/);
+    const compressed = capped.conflicts.find((conflict) => conflict.id === 'session-compressed');
+    assert.match(compressed.summary, /lower bound/);
+    assert.match(compressed.mugendaiCapability.claim, /marks a capped scan/);
+    assert.equal(capped.evidence.find((entry) => entry.id === 'E-sessions').sha256.length, 64);
+    assert.deepEqual(validateReport(capped), []);
+
+    const full = await detectDshConflicts(home, { sampledAt: '2026-12-09T00:00:00.000Z', sessionFileLimit: 4 });
+    assert.equal(full.conflicts.some((conflict) => conflict.id === 'session-scan-truncated'), false);
+    assert.equal(full.conflicts.find((conflict) => conflict.id === 'session-compressed').summary, 'Session files are zstd-compressed');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

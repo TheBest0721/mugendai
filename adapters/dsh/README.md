@@ -10,7 +10,7 @@ This adapter maps the DSH host layout to the host-agnostic methodology. It does 
 - profiles/*/node_modules/@deepseek-ai/dsh/package.json: host version, if present.
 - profiles/*/cordis.patch.yml and the home cordis.patch.yml: row ids, hashed.
 - --patch <file> overlays named on the command line (repeatable): row ids, hashed.
-- sessions/**: presence of .jsonl.zstd session files.
+- sessions/**: presence of .jsonl.zstd session files; the walk is ordered and capped at 20,000 files.
 - profiles/*/*.bak*: profile backups.
 
 ## What it does not do
@@ -34,6 +34,8 @@ The same file ships inside the published tarball, and it runs unchanged from an 
 
 The report records its own provenance: `detection.command` is the invocation above with the home as given, and `subject.version` is read from package.json, so both stay honest when the package version moves.
 
+File evidence labelled `file-hash` is the SHA-256 of the bytes read from disk, not of a re-serialised JSON object. Formatting-only changes therefore move the hash. The session-tree walk visits entries in sorted path order and stops at 20,000 files: a capped scan emits `session-scan-truncated`, and a `session-compressed` count from that scan says it is a lower bound instead of presenting it as a total.
+
 Before sharing a report outside the machine, add `--redact`. It replaces the home in `detection.command` with `<DSH_HOME>` and an absolute `file:`/`link:` spec in `affected[].detail` with `<path:…>`, because an exported report must not carry an absolute path.
 
 ## Aggregation
@@ -53,6 +55,7 @@ Conflicts are grouped per (id, profile): a profile with thirty broken dependenci
 | file: / link: target missing | file-dep-missing |
 | file: target under archive/ or Gravestone/ | file-dep-archive |
 | .jsonl.zstd sessions present | session-compressed |
+| session-tree walk hit its file cap before finishing | session-scan-truncated |
 | profile .bak files present | profile-backup |
 | DSH home missing | host-home-missing |
 

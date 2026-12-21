@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { doctor, redact } from '../lib/doctor.mjs';
+import { doctor, redact, probeDsh } from '../lib/doctor.mjs';
 
 function sandbox() {
   const tmp = mkdtempSync(path.join(tmpdir(), 'mugendai-doctor-'));
@@ -61,4 +61,22 @@ test('a fingerprint salt changes the value without changing the host', async () 
     else process.env.MUGENDAI_FINGERPRINT_SALT = saved;
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('probeDsh stops at the session cap and sets truncated instead of reporting a false total', async () => {
+  const { tmp, dsh } = sandbox();
+  try {
+    const dir = path.join(dsh, 'sessions', 's1');
+    mkdirSync(dir, { recursive: true });
+    for (let index = 0; index < 5; index += 1) {
+      writeFileSync(path.join(dir, String(index).padStart(2, '0') + '.jsonl.zstd'), 'zstd');
+    }
+    const capped = await probeDsh(tmp, { dshHome: dsh, sessionFileLimit: 3 });
+    assert.equal(capped.sessions.total, 3);
+    assert.equal(capped.sessions.truncated, true);
+    assert.equal(capped.sessions.byExt['.jsonl.zstd'], 3);
+    const full = await probeDsh(tmp, { dshHome: dsh, sessionFileLimit: 5 });
+    assert.equal(full.sessions.total, 5);
+    assert.equal(full.sessions.truncated, false);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });

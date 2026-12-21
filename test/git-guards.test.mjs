@@ -73,7 +73,7 @@ function head(work) {
   return git(work, ['rev-parse', 'HEAD']).out.trim();
 }
 
-test('refuses a rebase that rewrites published commits', () => {
+test('pre-rebase conservatively refuses a replay range overlapping published commits', () => {
   const r = makeRepo();
   try {
     commit(r.work, 'a.txt', 'c1');
@@ -103,6 +103,52 @@ test('allows a rebase of local-only commits', () => {
     install(r.work);
     const out = git(r.work, ['rebase', '--exec', 'true', 'HEAD~2']);
     assert.equal(out.code, 0, out.err);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('--no-verify lets a replay that Git only fast-forwards through with the same HEAD', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    commit(r.work, 'b.txt', 'c2');
+    commit(r.work, 'c.txt', 'c3');
+    commit(r.work, 'd.txt', 'c4');
+    publish(r.work);
+    install(r.work);
+    const before = head(r.work);
+    const out = git(r.work, ['rebase', '--no-verify', '--exec', 'true', 'HEAD~3']);
+    assert.equal(out.code, 0, out.err);
+    assert.equal(head(r.work), before, 'a fast-forward leaves every published commit unchanged');
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('--no-verify cannot bypass the reference guard for a true --onto rewrite', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    commit(r.work, 'b.txt', 'c2');
+    commit(r.work, 'c.txt', 'c3');
+    commit(r.work, 'd.txt', 'c4');
+    publish(r.work);
+    install(r.work);
+    const before = head(r.work);
+    const beforeMain = git(r.work, ['rev-parse', 'refs/heads/main']).out.trim();
+    // Drop c3 from main's history by replaying c4 onto c2: a real rewrite.
+    const out = git(r.work, ['rebase', '--no-verify', '--onto', 'HEAD~2', 'HEAD~1', 'main']);
+    assert.notEqual(out.code, 0, '--no-verify must not bypass the reference guard for a real rewrite');
+    assert.match(out.err, /REFUSED non-fast-forward move/);
+    assert.equal(git(r.work, ['rev-parse', 'refs/heads/main']).out.trim(), beforeMain, 'the branch ref must stay on the published commit');
+    assert.match(git(r.work, ['status', '--short', '--branch']).out, /^## HEAD \(no branch\)/m, 'Git may leave a refused rebase detached at replayed commits');
+    const aborted = git(r.work, ['rebase', '--abort']);
+    assert.equal(aborted.code, 0, aborted.err);
+    assert.equal(head(r.work), before, 'rebase --abort restores the original published tip');
+    assert.equal(git(r.work, ['branch', '--show-current']).out.trim(), 'main');
   } finally {
     cleanup(r.base);
   }
@@ -155,6 +201,23 @@ test('allows deleting a fully merged branch', () => {
     git(r.work, ['branch', 'merged']);
     const out = git(r.work, ['branch', '-D', 'merged']);
     assert.equal(out.code, 0, out.err);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('the ref deletion escape works for one branch deletion', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    install(r.work);
+    git(r.work, ['switch', '-q', '-c', 'backup']);
+    commit(r.work, 'b.txt', 'only-on-backup');
+    git(r.work, ['switch', '-q', 'main']);
+    const out = git(r.work, ['branch', '-D', 'backup'], { ALLOW_REF_DELETE: '1' });
+    assert.equal(out.code, 0, out.err);
+    assert.notEqual(git(r.work, ['rev-parse', '--verify', 'backup']).code, 0);
   } finally {
     cleanup(r.base);
   }
@@ -213,6 +276,28 @@ test('refuses a force push and honours its escape', () => {
   }
 });
 
+test('refuses deleting a remote branch and honours its one-command escape', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    publish(r.work);
+    install(r.work);
+    assert.equal(git(r.work, ['switch', '-q', '-c', 'topic']).code, 0);
+    commit(r.work, 'b.txt', 'topic-tip');
+    assert.equal(git(r.work, ['push', '-q', '-u', 'origin', 'topic']).code, 0);
+    assert.equal(git(r.work, ['switch', '-q', 'main']).code, 0);
+    const refused = git(r.work, ['push', 'origin', '--delete', 'topic']);
+    assert.notEqual(refused.code, 0, 'remote deletion should have been refused');
+    assert.match(refused.err, /REFUSED delete of remote branch refs\/heads\/topic/);
+    assert.match(git(r.work, ['ls-remote', '--heads', 'origin', 'topic']).out, /refs\/heads\/topic/);
+    const allowed = git(r.work, ['push', 'origin', '--delete', 'topic'], { ALLOW_REMOTE_DELETE: '1' });
+    assert.equal(allowed.code, 0, allowed.err);
+    assert.equal(git(r.work, ['ls-remote', '--heads', 'origin', 'topic']).out.trim(), '');
+  } finally {
+    cleanup(r.base);
+  }
+});
+
 test('installer round-trips in a throwaway repository', () => {
   const base = mkdtempSync(path.join(os.tmpdir(), 'mgd-guards-installer-'));
   try {
@@ -236,6 +321,42 @@ test('installer round-trips in a throwaway repository', () => {
     assert.equal(node(['uninstall']).status, 0);
     assert.equal(git(base, ['config', '--get', 'core.hooksPath']).code, 1);
     assert.equal(node(['check']).status, 1);
+  } finally {
+    cleanup(base);
+  }
+});
+
+test('installer fails closed when git cannot write core.hooksPath', () => {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'mgd-guards-config-lock-'));
+  try {
+    mkdirSync(path.join(base, 'scripts'), { recursive: true });
+    cpSync(path.join(ROOT, '.githooks'), path.join(base, '.githooks'), { recursive: true });
+    cpSync(path.join(ROOT, 'scripts', 'git-guards.mjs'), path.join(base, 'scripts', 'git-guards.mjs'));
+    assert.equal(git(base, ['init', '-q', '-b', 'main', '.']).code, 0);
+    git(base, ['config', 'user.name', 'Guard Test']);
+    git(base, ['config', 'user.email', 'guard@test.invalid']);
+    writeFileSync(path.join(base, 'a.txt'), 'a\n');
+    git(base, ['add', 'a.txt']);
+    git(base, ['commit', '-q', '-m', 'c1']);
+    const node = (args) => spawnSync(process.execPath, ['scripts/git-guards.mjs', ...args], {
+      cwd: base, encoding: 'utf8', env: ENV, windowsHide: true,
+    });
+    const lock = path.join(base, '.git', 'config.lock');
+    writeFileSync(lock, 'busy');
+    const blocked = node(['install']);
+    assert.notEqual(blocked.status, 0, 'a config write failure must not exit 0');
+    assert.match(blocked.stderr, /failed to update core\.hooksPath/);
+    assert.doesNotMatch(blocked.stdout, /installed/);
+    assert.equal(git(base, ['config', '--get', 'core.hooksPath']).code, 1);
+    rmSync(lock, { force: true });
+    assert.equal(node(['install']).status, 0);
+    writeFileSync(lock, 'busy');
+    const blockedUninstall = node(['uninstall']);
+    assert.notEqual(blockedUninstall.status, 0, 'a failed uninstall must not claim success');
+    assert.match(blockedUninstall.stderr, /failed to update core\.hooksPath/);
+    assert.equal(git(base, ['config', '--get', 'core.hooksPath']).out.trim(), '.githooks');
+    rmSync(lock, { force: true });
+    assert.equal(node(['uninstall']).status, 0);
   } finally {
     cleanup(base);
   }

@@ -23,6 +23,8 @@ Read-only observations. Return host version or unknown, profiles, bundles, depen
 
 Prefer declarative probes over executable hooks. A probe is data: an id, a path, an assertion. Do not load arbitrary JavaScript from third parties.
 
+Evidence labelled `file-hash` is the SHA-256 of the bytes on disk. Never hash a re-serialised parsed object and call it a file hash: whitespace-only edits would be invisible and an independent verifier would compute a different value.
+
 ### 2.2 plan(env) — implemented (dry-run only)
 
 Input: a detection report and the host root. Output: a `mugendai.plan/1` document.
@@ -58,6 +60,8 @@ The reference implementation maps conflicts like this:
 Only a persistent host file has a plan target. A duplicate in an invocation overlay (`owner.ref` = `overlay/<name>`) is not a host path, so it stays a `none` action with a reason saying so; it is never mapped to a made-up `profiles/overlay/...` path.
 
 Two decisions the draft left open: `afterSha256` stays null when the result is unknown (a guessed hash would be a lie), and a conflict without a defined reversible fix becomes a `none` action instead of being dropped, so the plan still accounts for it. `apply` is not implemented: a plan is always `dryRun: true`.
+
+Action ids are unique within one plan document. If two conflicts would produce the same natural id (for example two invocation overlays with the same basename), the first keeps that id and later collisions receive `#2`, `#3`, and so on in report order. That suffix is part of the deterministic id, not a random UUID.
 
 ### 2.3 verify(env) — implemented
 
