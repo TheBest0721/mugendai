@@ -83,6 +83,43 @@ What this row does not show, read before quoting it:
 - The operator is the author, so this is L3 by definition and says nothing about
   an independent user.
 
+## New machine — 2026-12-23 (v0.7.3)
+
+| Date | Machine | OS / Node | Version | Steps | Result |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | new machine, non-admin account | Windows x64 / Node 24.22.3 | 0.7.3 | 4/4 | PASS — 0 P0 on that host (2 warnings), 1 profile, adapter reported 2 conflicts; DSH 0.3.0-rc.4, deep-ptc 2.9.9, 2 sessions (not zero) |
+
+The run followed `docs/NEW-MACHINE-VALIDATION.md`. The GitHub Release v0.7.3
+tarball (37,793 B) matched the published SHA-256, was installed with
+`npm install --prefix` under a non-admin user profile, and `l4 --json` exited 0
+with `summary.status=pass`, `summary.ok=true`, `hostP0=0`. The steps were
+pass / pass / observe / pass; `package-integrity` covered 25 files and `check`
+reported 0 issues.
+
+- Warnings: `session-format` (P2, 2 zstd sessions) and `dsh-version` (P3,
+  unknown). With only `MUGENDAI_DSH_VERSION=0.3.0-rc.4` set for the child
+  process, `dsh-version` and the adapter's `host-version-unknown` disappeared;
+  `session-format` stayed, and `l4` stayed exit 0 / pass.
+- Conflicts: `session-compressed` (info) × 1 and `host-version-unknown`
+  (warn) × 1; both read-only with `reversible.action=none`. The adapter report
+  passes the `mugendai.conflict-report/1` validator with 0 errors.
+- The host had 2 sessions (not zero) and 1 profile. 0 sessions is not a
+  requirement; no session or plugin was deleted to force a zero count.
+- Environment deviations: PowerShell 7 was absent (the shell was Windows
+  PowerShell 5.1), Node/npm were not on PATH, and the run used DSH's bundled
+  Node v24.22.3 plus a temporary official npm package; no admin rights and no
+  PATH change.
+- Not done: v0.7.4 candidate smoke, full `npm test` (out of scope), and L4.
+  The operator is not independently verified as an outside user, so this is
+  recorded at L3 only. The 30 cross-file checks, the raw doctor JSON and
+  `SHA256SUMS.txt` cited by the report were not in the three returned files
+  and were not re-verified here; the two JSON reports were.
+- SHA-256 of the returned reports (also kept in the local, gitignored
+  `_analysis/new-machine-20261223/`): `mgd-l4.json`
+  `4dccb06682db7637cd73238329e4822bdc81a3f0066caea433c95cd966f18b6d`;
+  `adapter-conflicts.json`
+  `2349fa927e41c08799b6a5e508d850b82a03630412b6ad2bf8aefa75e2a24013`.
+
 ## Reproduce
 
     curl -s -H 'User-Agent: mugendai' \

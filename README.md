@@ -48,6 +48,8 @@ mugendai l4 --json     # 四步自检，脱敏，可直接贴回 issue
 
 四步分别是安装包自检、空 DSH home、本机环境、适配层 probe。判定口径、三条安装通道与回传格式见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)。
 
+新机（另一台干净机器）上要验证什么、怎么跑、什么算通过、结果记在哪里，统一见 [docs/NEW-MACHINE-VALIDATION.md](https://github.com/TheBest0721/mugendai/blob/main/docs/NEW-MACHINE-VALIDATION.md)。
+
 ## 它读什么、不读什么
 
 只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。
