@@ -48,7 +48,7 @@ code the suite is 109 pass / 0 fail (Node 24.21 and Node 22.14).
 
 ## Low findings, disposition in 0.7.4 (2026-12-22)
 
-The 0.7.3 round left all nine low findings untouched. Five are closed locally in 0.7.4 with regressions; none of the medium findings was reopened.
+The 0.7.3 round left all nine low findings untouched. Five are closed in 0.7.4 (released 2026-12-23) with regressions; none of the medium findings was reopened.
 
 | # | Finding | Disposition in 0.7.4 |
 | --- | --- | --- |
@@ -58,4 +58,4 @@ The 0.7.3 round left all nine low findings untouched. Five are closed locally in
 | L4 | adapter session walk uncapped; doctor cap had no regression | Closed: adapter walk is ordered and capped at 20,000 files, emits `session-scan-truncated`, and marks compressed counts from a capped scan as lower bounds. Both adapter and doctor caps have low-threshold tests. |
 | L8 | installer printed installed after git config write failure | Closed: `install` and `uninstall` check git's exit status and read back `core.hooksPath` before claiming success. A config-lock regression covers both failure paths. |
 
-Still unchanged: L5 (hooks fail open on internal git errors), L6 (tag moves are outside the guard scope), L7 (`verify-artifact` unreadable and mismatch share exit 1), L9 (documentation freshness is continuous maintenance; the 0.7.3 protocol examples were already refreshed). No claim is made for those four.
+Still unchanged: L5 (hooks fail open on internal git errors), L6 (tag moves are outside the guard scope), L7 (`verify-artifact` unreadable and mismatch share exit 1), L9 (documentation freshness is continuous maintenance; the 0.7.4 protocol and new-machine examples are refreshed for this release). No claim is made for those four.

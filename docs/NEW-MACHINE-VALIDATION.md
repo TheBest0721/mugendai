@@ -1,7 +1,7 @@
 # Mugendai 新机验证手册
 
 > 更新：2026-12-23（Asia/Shanghai）
-> 基线：公开 v0.7.3；仓库里的 0.7.4 是本地未发布候选。
+> 基线：公开 v0.7.4（2026-12-23 发布）；2026-12-23 的新机实测记录是 v0.7.3。
 > 适用：一台新装机器上的干净 DSH 环境（按 DSH 0.3.0-rc.4 + deep-ptc 2.9.9 写；历史会话 0 或 2 都可以，0 不是门槛）。
 > 2026-12-23 实测：非管理员新机按本手册跑出 l4 exit 0、summary.status=pass、hostP0=0（记 L3，不是 L4）；证据在 [docs/L3-EVIDENCE.md](L3-EVIDENCE.md) 的「New machine — 2026-12-23 (v0.7.3)」。
 >
@@ -12,7 +12,7 @@
 - **0 对话不是故障**。新机、新 DSH home 本来就没有历史会话；不需要为它删插件（deep-ptc 也不必删）。0 会话只说明这台机器是干净宿主，不是 Mugendai 的缺陷，也不提升证据等级。
 - **现在要做的是补新机证据**：用公开安装包在干净 DSH 上走一次 `verify-artifact` → 安装 → `l4 --json`，并记录新宿主上的 `doctor` / adapter-probe 观察。
 - **作者自己在新机上跑，仍然是 L3**。L4 必须是“不是作者、也不共享作者 checkout 的独立用户”在自己机器上的真实使用；[docs/L4-EVIDENCE.md](L4-EVIDENCE.md) 还是空表，L4 仍未完成。
-- 公开可下载的最新版是 **v0.7.3**；**v0.7.4 只存在于旧机本地候选**，没有 tag、没有推送、没有发布。新机从公开渠道找不到它属于正常现象；只有手动把候选包传过去时才可标 candidate。
+- 公开可下载的最新版是 **v0.7.4**（2026-12-23 发布）。2026-12-23 的新机实测是在 v0.7.3 上完成的，保留为 v0.7.3 的 L3 证据；要声称 v0.7.4 的新机结果，须用 v0.7.4 的 Release 资产重新跑一次并记新行。
 
 ## 2. 验证目标
 
@@ -24,20 +24,20 @@
 
 这不是重做整个项目验收：不要求在新机重跑 118 项测试，也不是 L4 外部复现。范围与不做的事见第 6 节。
 
-## 3. 当前基线（2026-12-22 快照）
+## 3. 当前基线（2026-12-23 快照）
 
 | 项目 | 当前值 | 备注 |
 |---|---|---|
-| 公开最新 Release | v0.7.3（tag `v0.7.3`，commit `512606c`） | https://github.com/TheBest0721/mugendai/releases/tag/v0.7.3 |
-| 公开资产 | `mugendai-0.7.3.tgz`，37,793 B，SHA-256 `0239e27fffe02ca4afc3b56e50d7745b375154170d9636072689d0f7a068e056` | 下载后以 `verify-artifact` 复核 |
-| 本地候选 | v0.7.4，commit `6d41e0b` | **未 tag / 未推送 / 未发布**；不要用公开 URL 找 |
-| 候选包 | `_analysis/night-dist/mugendai-0.7.4.tgz`，39,420 B，SHA-256 `be55a39733bfcc292859b30aeb45548544ba4c30934ed0684bdb1f388ae8f7bc` | 只在旧机；试验前传到新机临时目录 |
+| 公开最新 Release | v0.7.4（tag `v0.7.4`） | https://github.com/TheBest0721/mugendai/releases/tag/v0.7.4 |
+| 公开资产 | `mugendai-0.7.4.tgz`，39,550 B，SHA-256 `4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e` | 下载后以 `verify-artifact` 复核 |
+| 前一公开版本 | v0.7.3（tag `v0.7.3`，commit `512606c`） | 2026-12-23 的新机实测就是这一版（L3） |
+| 前一公开资产 | `mugendai-0.7.3.tgz`，37,793 B，SHA-256 `0239e27fffe02ca4afc3b56e50d7745b375154170d9636072689d0f7a068e056` | 仅作 v0.7.3 证据对照 |
 | 新机 DSH | 0.3.0-rc.4 | rc.4 发布说明：仅 Bash 工具参数兼容性优化 |
 | 新机 deep-ptc-mode | 2.9.9 | 2.9.9 的 `engines.dsh` 是 `>=0.3.0-rc.1`，覆盖 rc.4 |
 | L4 证据 | 无 | `docs/L4-EVIDENCE.md` 是空表 |
 | L3 现状 | CI 四 job 的 L3 已有；非管理员第二台机只有 v0.7.0 一行 | 这次是当前版本的 L3 复测；不能把旧行当新版本证据 |
 
-若执行时 Release 页面显示的资产名或 digest 与上面不同，以页面的正式资产为准，并先更新这张表；不要用过期 SHA。v0.7.4 如果已经正式发布，也按新的 Release 资产重新核对——那时才是公开渠道。
+若执行时 Release 页面显示的资产名或 digest 与上面不同，以页面的正式资产为准，并先更新这张表；不要用过期 SHA。
 
 ## 4. 证据等级：先定“这台新机算哪一级”
 
@@ -75,17 +75,17 @@
 ### 5.1 取公开物、核对字节、安装（Windows / PowerShell 7）
 
 ```powershell
-$version = '0.7.3'
+$version = '0.7.4'
 $tarball = Join-Path $env:TEMP "mugendai-$version.tgz"
 Invoke-WebRequest -Uri "https://github.com/TheBest0721/mugendai/releases/download/v$version/mugendai-$version.tgz" -OutFile $tarball
 
-$prefix = Join-Path $env:LOCALAPPDATA 'mgd-0.7.3'
+$prefix = Join-Path $env:LOCALAPPDATA 'mgd-0.7.4'
 New-Item -ItemType Directory -Force -Path $prefix | Out-Null
 npm install --prefix $prefix $tarball
 
 $mgd = Join-Path $prefix 'node_modules/mugendai/bin/mugendai.mjs'
 node $mgd version
-node $mgd verify-artifact --file $tarball --expect 0239e27fffe02ca4afc3b56e50d7745b375154170d9636072689d0f7a068e056
+node $mgd verify-artifact --file $tarball --expect 4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e
 node $mgd check
 ```
 
@@ -94,18 +94,18 @@ node $mgd check
 macOS / Linux：
 
 ```sh
-curl -LO https://github.com/TheBest0721/mugendai/releases/download/v0.7.3/mugendai-0.7.3.tgz
-npm install --prefix "$HOME/.local/mgd-0.7.3" ./mugendai-0.7.3.tgz
-MGD="$HOME/.local/mgd-0.7.3/node_modules/mugendai/bin/mugendai.mjs"
+curl -LO https://github.com/TheBest0721/mugendai/releases/download/v0.7.4/mugendai-0.7.4.tgz
+npm install --prefix "$HOME/.local/mgd-0.7.4" ./mugendai-0.7.4.tgz
+MGD="$HOME/.local/mgd-0.7.4/node_modules/mugendai/bin/mugendai.mjs"
 node "$MGD" version
-node "$MGD" verify-artifact --file ./mugendai-0.7.3.tgz --expect 0239e27fffe02ca4afc3b56e50d7745b375154170d9636072689d0f7a068e056
+node "$MGD" verify-artifact --file ./mugendai-0.7.4.tgz --expect 4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e
 node "$MGD" check
 ```
 
 看结果：
 
-- `version` → `0.7.3`。
-- `verify-artifact` → `OK — sha256 0239…e056`，退出码 0。不匹配退出 1；摘要不是 64 位 hex 退出 64；都要停下来记失败，不要继续。
+- `version` → `0.7.4`。
+- `verify-artifact` → `OK — sha256 4af7c730…d43e`，退出码 0。不匹配退出 1；摘要不是 64 位 hex 退出 64；都要停下来记失败，不要继续。
 - `check` → `OK — 25 file(s), 0 issue(s)`，退出码 0。
 - 为什么还要 `verify-artifact`：包内锁只证明包内部自洽；**外部 SHA-256** 才证明拿到的是发布的那一份字节。
 - 安装用用户前缀，不改 PATH、不要求管理员；非管理员账号正好走这条 L3 变体路线。
@@ -162,16 +162,15 @@ Write-Output "doctor exit=$doctorExit; l4 exit=$l4Exit"
 
 2026-12-23 实测摘要：l4 exit 0、summary.status=pass、hostP0=0；warnings 是 `session-format` + `dsh-version`，conflicts 是 `session-compressed` + `host-version-unknown`；只设 `MUGENDAI_DSH_VERSION` 后两条版本类告警消失。完整记录见 [docs/L3-EVIDENCE.md](L3-EVIDENCE.md) 的新机行。
 
-### 5.5 可选：发布前在新机试 v0.7.4 候选
+### 5.5 可选：在新机上重跑已发布的 v0.7.4
 
-v0.7.4 当前不是公开产物。只有需要发布前跨机冒烟时才做：
+v0.7.4 已经是公开产物；按 5.1 的版本与 SHA 直接跑即可，不需要候选传递。
 
-1. 把旧机 `_analysis/night-dist/mugendai-0.7.4.tgz` 传到新机临时目录（USB / 内网均可）。
-2. 用与 5.1 相同的命令，但 prefix 改为 `mgd-0.7.4-cand`，并换校验值：`node $mgd verify-artifact --file <候选 tgz> --expect be55a39733bfcc292859b30aeb45548544ba4c30934ed0684bdb1f388ae8f7bc`。
-3. `version` 应为 0.7.4；`doctor` / `l4` 同 5.2，保存 JSON。
-4. 证据里必须写 `0.7.4 candidate @ 6d41e0b，未发布`；不要把它写成公开发布渠道的 L4。等 v0.7.4 真正发布以后，再用 Release 页面的资产跑一次。
+1. 若只是验证 v0.7.4，用 5.1 的命令（`$version = '0.7.4'` 与 Release 的 SHA）。
+2. 记录里写清 `0.7.4 @ v0.7.4`，以及渠道=GitHub Release。
+3. 只有当运行的是未发布字节（例如本地重打包）时，才标 candidate，并注明 commit 与“未发布”，不能算公开渠道证据。
 
-若候选包不在，就别猜，回到公开 v0.7.3。
+旧候选包 `be55a397…f7bc` 只是 2026-12-22 的历史候选，不再是发布物；核对公开资产请用上面的 SHA。
 
 ### 5.6 记录结果
 
@@ -215,14 +214,14 @@ conflicts 明细（id × 数量）：
 - 不要用 source checkout 或现场 `npm pack` 的新包冒充“公开发布物验证”。公开渠道就下载 Release asset；否则单列为候选。
 - 不要从单台机器推“跨平台支持”。一行只覆盖该人、该平台、该版本。
 - 不要顺手修 profile、删备份、删压缩会话；Mugendai 是只读探针，这次只观察。
-- 不要把 v0.7.4 写成已发布：截至本文基线它仍是本地候选。
+- 不要把 v0.7.3 的新机结果写成 v0.7.4 的证据：版本 / SHA 要逐字对上；v0.7.4 虽已发布，但需要针对它的新跑行。
 
 ## 6. 不在本次范围 / 还开着的事
 
 - `apply` 仍未实现；这次验证只涉及检测、dry-run plan 与 verify 的报告路径，不测试不存在的 `apply`。
 - 上轮复核遗留低危 L5（钩子遇内部错误 fail-open）、L6（tag 改写不在守卫范围）、L7（verify-artifact 不可读与不匹配同退出 1）、L9（文档新鲜度）都不是新机验收入口；不在本轮顺手处理。
 - 不重跑全量 `npm test`：CI 已在 Ubuntu / Windows × Node 22 / 24 覆盖；除非你改了代码。新机默认只按第 5 节跑发布物安装链和 l4。
-- 不改 GitHub 远端、tag、Release、npm、ruleset；不发布 0.7.4。发布另按 docs/RELEASE.md。
+- 新机验证不改 GitHub 远端、tag、Release、npm、ruleset；发布另按 docs/RELEASE.md。
 - 不做 L4；需要外部独立用户真实使用，0 对话的新机不能替代外部用户。
 
 ## 7. 依据文档（背景，不改变本手册的步骤）
@@ -235,4 +234,4 @@ conflicts 明细（id × 数量）：
 - [README.md](../README.md) — 公开入口、命令与退出码
 - 实现：`bin/mugendai.mjs`（l4 四步与退出码）、`lib/l4.mjs`（`mugendai.l4-report/1` 字段）
 
-文档更新时：先核对 `package.json` / `mugendai.json` / `mugendai.lock.json` 的版本、[GitHub Release](https://github.com/TheBest0721/mugendai/releases) 的资产与 digest，以及 `_analysis/night-dist/` 的候选包；再改第 3 节和 5.1 / 5.5 节的 SHA。不要把旧 SHA 留成“通用值”。
+文档更新时：先核对 `package.json` / `mugendai.json` / `mugendai.lock.json` 的版本、[GitHub Release](https://github.com/TheBest0721/mugendai/releases) 的资产与 digest；再改第 3 节和 5.1 节的 SHA。不要把旧 SHA 留成“通用值”。
