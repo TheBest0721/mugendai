@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F96,Q60,T27 -->
+<!-- deep-ptc:project-cards v1 next=R5,F96,Q60,T32 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -60,7 +60,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=26 updated=2026-12-18T18:31:00.502Z -->
+<!-- card id=tasks kind=tasks rev=31 updated=2026-12-22T16:24:42.347Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -88,3 +88,8 @@
 - **T24** [done] 继续推进 Mugendai：完成 v0.7.2 发布后的收尾——提交未归档的 T23 记录、修正 README 里 0. (12/19)
 - **T25** [done] Mugendai v0.7.2 只读异构复核 + 下一步推荐 — 只读复核完成：发布主张总体可信（103/103 复跑、tag 树 sha 逐字节一致、Release/CI 回读相符），发现 6 中危+9 低危「声称与证据差距」；推荐 ③ruleset 先行、②L4 并行、①apply 以修复 M3/M4 为前置，三项最小验收（含 apply 安全边界与回滚）已交付。 (12/19)
 - **T26** [done] 按 qwen4-max 复核报告处置 v0.7.2 的 6 项中危发现并按它的顺序推进：先 GitHub ruleset (12/19)
+- **T27** [done] 验证作者手动创建的 GitHub main ruleset（deletion + non_fast_forward，by (12/19)
+- **T28** [done] 从此刻起自主推进 Mugendai 主线，最迟 2026-12-22 07:50（Asia/Shanghai）停止并交付 — Mugendai v0.7.4 本地候选完成：5项低危修复+9回归，双Node 118/118，tgz可复现且隔离安装通过；方舟/SCNet-Max临期调用均超时无正文，实测与未验证项已入晨报。 (12/22)
+- **T29** [done] 写一份可直接接手并继续推进 Mugendai 的项目交接 handoff，交给新会话按「下一步」继续。 — 已写好可直接交由新会话续做的 Mugendai v0.7.4 待发布交接：五节齐全、路径与行号已核、失败尝试与发布授权边界已写明。 (12/22)
+- **T30** [done] 把新机环境上验证 Mugendai 的要求整合成一份完整、可独立执行的中文手册，而不是散落在对话或多份文件里的零散要求。 — 新机验证手册已落盘并通过检查 (12/22)
+- **T31** [done] 审核用户回传的三份新机验证文件（VALIDATION-REPORT.md、mgd-l4.json、adapter-con — 新机 L3 证据已核对、落表并修正手册 (12/23)
