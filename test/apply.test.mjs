@@ -1,0 +1,306 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile, exec } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, rename } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { detectConflicts, plan } from '../methodology/conformance/lib.mjs';
+import { applyPlan, rollbackApply, ApplyError } from '../methodology/conformance/apply.mjs';
+
+const execFileAsync = promisify(execFile);
+const execAsync = promisify(exec);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RUN_CLI = path.join(ROOT, 'methodology', 'conformance', 'run.mjs');
+const APPLY_CLI = path.join(ROOT, 'methodology', 'conformance', 'apply.mjs');
+const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+
+const PATCH = [
+  '# alpha patch',
+  '- id: keep-first',
+  '  value: 1',
+  '  nested:',
+  '    - id: dup',
+  '- id: dup',
+  '  value: old',
+  '- id: keep-last',
+  '  value: 2',
+  '- id: dup',
+  '  value: last',
+  '- id: tail',
+  '  value: 3',
+  '',
+].join('\n');
+
+const PATCH_AFTER = [
+  '# alpha patch',
+  '- id: keep-first',
+  '  value: 1',
+  '  nested:',
+  '    - id: dup',
+  '- id: keep-last',
+  '  value: 2',
+  '- id: dup',
+  '  value: last',
+  '- id: tail',
+  '  value: 3',
+  '',
+].join('\n');
+
+async function makeFixture(t, { patch = PATCH, homePatch = null } = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'mgd-apply-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const profile = path.join(root, 'profiles', 'alpha');
+  await mkdir(profile, { recursive: true });
+  await writeFile(path.join(root, 'host.json'), JSON.stringify({ version: 'test-host/1' }) + '\n');
+  await writeFile(path.join(root, 'expected.json'), JSON.stringify({ conflicts: ['patch-duplicate-row'] }) + '\n');
+  await writeFile(path.join(profile, 'package.json'), JSON.stringify({ name: 'alpha', dsh: { profile: { bundles: [] } } }) + '\n');
+  if (patch !== null) await writeFile(path.join(profile, 'cordis.patch.yml'), patch);
+  if (homePatch !== null) await writeFile(path.join(root, 'cordis.patch.yml'), homePatch);
+  return root;
+}
+
+async function plannedFor(root) {
+  const report = await detectConflicts(root, { sampledAt: '2026-12-23T00:00:00.000Z' });
+  return { report, planned: plan(report, { root, generatedAt: '2026-12-23T00:00:00.000Z' }) };
+}
+
+function isCode(code) {
+  return (error) => error instanceof ApplyError && error.code === code;
+}
+
+test('happy path: apply dedupes, verifies, journals, and rollback restores exact bytes', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 1);
+  const action = planned.actions[0];
+  assert.equal(action.kind, 'config-only');
+  assert.equal(action.target, 'profiles/alpha/cordis.patch.yml');
+  assert.equal(action.beforeSha256, sha(before));
+  assert.match(action.journalId, /^[0-9a-f]{16}$/);
+  assert.match(action.rollbackCmd, /rollback --journal-id/);
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(result.ok, true);
+  assert.equal(result.dryRun, false);
+  assert.equal(result.applied.length, 1);
+  assert.equal(result.verification.pass, true);
+  assert.equal(sha(await readFile(patchFile)), result.applied[0].afterSha256);
+  assert.equal((await readFile(patchFile)).toString('utf8'), PATCH_AFTER);
+  assert.equal(sha(await readFile(path.join(root, action.backupRef))), action.beforeSha256);
+  const journalFile = path.join(root, '.mugendai', 'journal', action.journalId + '.json');
+  const journal = JSON.parse(await readFile(journalFile, 'utf8'));
+  assert.equal(journal.schema, 'mugendai.apply-journal/1');
+  assert.equal(journal.planId, action.id);
+  assert.equal(journal.target, action.target);
+  assert.equal(journal.beforeSha256, action.beforeSha256);
+  assert.equal(journal.afterSha256, result.applied[0].afterSha256);
+  assert.equal(journal.backupRef, action.backupRef);
+  assert.match(journal.rollbackCmd, /rollback --journal-id/);
+  assert.equal(journal.state, 'verified');
+  const rolled = await rollbackApply({ root, journalId: action.journalId, confirm: true });
+  assert.equal(rolled.ok, true);
+  assert.ok((await readFile(patchFile)).equals(before), 'rollback must restore the exact bytes');
+  const afterRollback = JSON.parse(await readFile(journalFile, 'utf8'));
+  assert.equal(afterRollback.state, 'rolled-back');
+  assert.equal(afterRollback.rollbacks.length, 1);
+});
+
+test('without --confirm apply is a dry-run and writes nothing', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { planned } = await plannedFor(root);
+  const result = await applyPlan({ root, plan: planned });
+  assert.equal(result.dryRun, true);
+  assert.equal(result.ok, true);
+  assert.equal(result.wouldApply.length, 1);
+  assert.ok((await readFile(patchFile)).equals(before));
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+  assert.equal(existsSync(path.join(root, planned.actions[0].backupRef)), false);
+});
+
+test('stale beforeSha256 aborts before any write (concurrent change between plan and apply)', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const { planned } = await plannedFor(root);
+  await writeFile(patchFile, PATCH + '# changed after plan\n');
+  const changed = await readFile(patchFile);
+  await assert.rejects(() => applyPlan({ root, plan: planned, confirm: true }), (error) => error instanceof ApplyError && ['plan-stale', 'stale-before'].includes(error.code));
+  assert.ok((await readFile(patchFile)).equals(changed));
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+  assert.equal(existsSync(path.join(root, planned.actions[0].backupRef)), false);
+});
+
+test('missing or non-file boundaries abort with zero writes', async (t) => {
+  for (const mode of ['missing', 'directory']) {
+    const root = await makeFixture(t);
+    const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+    const { report, planned } = await plannedFor(root);
+    await rm(patchFile, { force: true });
+    if (mode === 'directory') await mkdir(patchFile);
+    const fixedDetect = async () => report;
+    await assert.rejects(
+      () => applyPlan({ root, plan: planned, confirm: true, detect: fixedDetect }),
+      (error) => error instanceof ApplyError && ['target-missing', 'target-not-file', 'target-unreadable'].includes(error.code),
+    );
+    assert.equal(existsSync(path.join(root, '.mugendai')), false, mode + ': no journal directory');
+    assert.equal(existsSync(path.join(root, planned.actions[0].backupRef)), false, mode + ': no backup');
+  }
+});
+
+test('path escape, overlay target, unknown action kinds and non-dry-run plans are refused', async (t) => {
+  const root = await makeFixture(t);
+  const { planned } = await plannedFor(root);
+  const clone = () => structuredClone(planned);
+  const cases = [
+    ['escape', (p) => { p.actions[0].target = '../outside.yml'; p.actions[0].backupRef = '../outside.yml.mugendai.bak'; }, 'target-invalid'],
+    ['overlay', (p) => { p.actions[0].target = 'profiles/overlay/ov.yml/cordis.patch.yml'; p.actions[0].backupRef = 'profiles/overlay/ov.yml/cordis.patch.yml.mugendai.bak'; }, 'target-invalid'],
+    ['kind', (p) => { p.actions[0].kind = 'restore-file'; }, 'action-kind-not-allowed'],
+    ['plan dryRun', (p) => { p.dryRun = false; }, 'plan-not-dry-run'],
+    ['action dryRun', (p) => { p.actions[0].dryRun = false; }, 'plan-not-dry-run'],
+  ];
+  for (const [name, mutate, code] of cases) {
+    const tampered = clone(); mutate(tampered);
+    await assert.rejects(() => applyPlan({ root, plan: tampered, confirm: true }), isCode(code), name);
+  }
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+});
+
+test('home-level apply needs --allow-host-scope', async (t) => {
+  const root = await makeFixture(t, { patch: null, homePatch: PATCH });
+  const homeFile = path.join(root, 'cordis.patch.yml');
+  const before = await readFile(homeFile);
+  const { planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 1);
+  assert.equal(planned.actions[0].blastRadius, 'host');
+  await assert.rejects(() => applyPlan({ root, plan: planned, confirm: true }), isCode('host-scope-not-allowed'));
+  assert.ok((await readFile(homeFile)).equals(before));
+  const result = await applyPlan({ root, plan: planned, confirm: true, allowHostScope: true });
+  assert.equal(result.ok, true);
+  assert.equal((await readFile(homeFile)).toString('utf8'), PATCH_AFTER);
+});
+
+test('multiple actions apply together; a failing preflight leaves no journal directory', async (t) => {
+  const root = await makeFixture(t, { homePatch: PATCH });
+  const profileFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const homeFile = path.join(root, 'cordis.patch.yml');
+  const beforeProfile = await readFile(profileFile);
+  const beforeHome = await readFile(homeFile);
+  const { report, planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 2);
+  await assert.rejects(() => applyPlan({ root, plan: planned, confirm: true }), isCode('host-scope-not-allowed'));
+  await rm(homeFile);
+  await mkdir(homeFile);
+  await assert.rejects(
+    () => applyPlan({ root, plan: planned, confirm: true, allowHostScope: true, detect: async () => report }),
+    (error) => error instanceof ApplyError && ['target-not-file', 'target-missing'].includes(error.code),
+  );
+  assert.equal(existsSync(path.join(root, '.mugendai')), false, 'preflight failure must not create a journal directory');
+  await rm(homeFile, { recursive: true, force: true });
+  await writeFile(homeFile, PATCH);
+  const result = await applyPlan({ root, plan: planned, confirm: true, allowHostScope: true });
+  assert.equal(result.applied.length, 2);
+  assert.equal(result.verification.pass, true);
+  assert.equal((await readFile(profileFile)).toString('utf8'), PATCH_AFTER);
+  assert.equal((await readFile(homeFile)).toString('utf8'), PATCH_AFTER);
+  for (const item of [...result.applied].reverse()) await rollbackApply({ root, journalId: item.journalId, confirm: true });
+  assert.ok((await readFile(profileFile)).equals(beforeProfile));
+  assert.ok((await readFile(homeFile)).equals(beforeHome));
+});
+
+test('post-write verify failure automatically rolls back and leaves a rollback log', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { report, planned } = await plannedFor(root);
+  let calls = 0;
+  const detect = async () => { calls += 1; return report; };
+  await assert.rejects(
+    () => applyPlan({ root, plan: planned, confirm: true, detect }),
+    (error) => error instanceof ApplyError && error.code === 'verify-failed' && Array.isArray(error.rollback) && error.rollback.every((item) => item.ok),
+  );
+  assert.equal(calls, 2);
+  assert.ok((await readFile(patchFile)).equals(before), 'failed verification must restore the exact before bytes');
+  const journalFile = path.join(root, '.mugendai', 'journal', planned.actions[0].journalId + '.json');
+  const journal = JSON.parse(await readFile(journalFile, 'utf8'));
+  assert.equal(journal.state, 'rolled-back');
+  assert.equal(journal.rollbacks.length, 1);
+  assert.equal(journal.rollbacks[0].auto, true);
+});
+
+test('a symlink at the target is refused', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const { report, planned } = await plannedFor(root);
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'mgd-apply-outside-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const outsideFile = path.join(outside, 'cordis.patch.yml');
+  await writeFile(outsideFile, PATCH);
+  await rm(patchFile);
+  try {
+    await symlink(outsideFile, patchFile);
+  } catch (error) {
+    if (['EPERM', 'EACCES', 'ENOSYS'].includes(error.code)) { t.skip('symlink creation is not permitted on this host: ' + error.code); return; }
+    throw error;
+  }
+  await assert.rejects(() => applyPlan({ root, plan: planned, confirm: true, detect: async () => report }), isCode('target-symlink'));
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+});
+
+test('a symlinked/junctioned parent directory is refused', async (t) => {
+  const root = await makeFixture(t);
+  const profile = path.join(root, 'profiles', 'alpha');
+  const { report, planned } = await plannedFor(root);
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'mgd-apply-outside-parent-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const moved = path.join(outside, 'alpha');
+  await rename(profile, moved);
+  try {
+    await symlink(moved, profile, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (['EPERM', 'EACCES', 'ENOSYS'].includes(error.code)) { t.skip('symlink/junction creation is not permitted on this host: ' + error.code); return; }
+    throw error;
+  }
+  await assert.rejects(() => applyPlan({ root, plan: planned, confirm: true, detect: async () => report }), isCode('target-symlink'));
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+});
+
+test('rollback refuses to overwrite a target changed after apply', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const { planned } = await plannedFor(root);
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  await writeFile(patchFile, PATCH_AFTER + '# edited after apply\n');
+  const edited = await readFile(patchFile);
+  await assert.rejects(() => rollbackApply({ root, journalId: result.applied[0].journalId, confirm: true }), isCode('rollback-stale'));
+  assert.ok((await readFile(patchFile)).equals(edited));
+});
+
+test('CLI: plan -> dry-run -> confirm -> execute journal rollbackCmd', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const planDir = await mkdtemp(path.join(os.tmpdir(), 'mgd-apply-plan-'));
+  t.after(() => rm(planDir, { recursive: true, force: true }));
+  const planFile = path.join(planDir, 'plan.json');
+  const generated = await execFileAsync(process.execPath, [RUN_CLI, '--root', root, '--plan'], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+  await writeFile(planFile, generated.stdout, 'utf8');
+  const dry = JSON.parse((await execFileAsync(process.execPath, [APPLY_CLI, '--root', root, '--plan', planFile], { windowsHide: true })).stdout);
+  assert.equal(dry.dryRun, true);
+  assert.ok((await readFile(patchFile)).equals(before));
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+  const applied = JSON.parse((await execFileAsync(process.execPath, [APPLY_CLI, '--root', root, '--plan', planFile, '--confirm'], { windowsHide: true })).stdout);
+  assert.equal(applied.ok, true);
+  assert.equal(applied.dryRun, false);
+  assert.equal(applied.applied.length, 1);
+  assert.equal((await readFile(patchFile)).toString('utf8'), PATCH_AFTER);
+  const rolled = await execAsync(applied.applied[0].rollbackCmd, { cwd: root, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+  const rollbackResult = JSON.parse(rolled.stdout);
+  assert.equal(rollbackResult.ok, true);
+  assert.ok((await readFile(patchFile)).equals(before), 'the command stored in the journal must actually roll back');
+});

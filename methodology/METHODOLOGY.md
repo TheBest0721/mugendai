@@ -20,7 +20,7 @@ A deployment can fail in ways the installer never sees: a path that only exists 
 
 ## 3. Procedure
 
-> Implementation status: the reference implementation performs steps 1, 2, 3 (dry-run plan), 6 (verify) and 7 (export). Step 4 is the plan's dry-run form; step 5 (apply) is specified but not implemented. See PORTING §2.2 and §2.3. Do not present a specified step as an available one.
+> Implementation status: the reference implementation performs steps 1, 2, 3 (dry-run plan), 6 (verify) and 7 (export), plus a bounded step 5 `apply` pilot for config-only `patch-duplicate-row` actions. See PORTING §2.2–2.4. Other conflicts stay plan-only; never present the pilot as a general repair.
 
 1. Probe: read-only. Record host version or unknown, profiles, bundles, dependency specs, state directories, session format, and the observed patch layout.
 2. Classify: map observations to the conflict classes in section 4. Do not infer a conflict without an observation.
@@ -81,7 +81,7 @@ fixtures/toy-host is a host-agnostic fixture. conformance/run.mjs must produce t
 
 ## 9. Porting
 
-See PORTING.md. Implement detect, plan and verify (or declarative probes), provide a fixture, and run conformance.
+See PORTING.md. Implement detect, plan and verify (or declarative probes), and the bounded apply pilot only after meeting its §2.4 safety rules. Provide a fixture and run conformance.
 
 ## 10. What not to copy
 

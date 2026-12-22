@@ -58,4 +58,17 @@ The 0.7.3 round left all nine low findings untouched. Five are closed in 0.7.4 (
 | L4 | adapter session walk uncapped; doctor cap had no regression | Closed: adapter walk is ordered and capped at 20,000 files, emits `session-scan-truncated`, and marks compressed counts from a capped scan as lower bounds. Both adapter and doctor caps have low-threshold tests. |
 | L8 | installer printed installed after git config write failure | Closed: `install` and `uninstall` check git's exit status and read back `core.hooksPath` before claiming success. A config-lock regression covers both failure paths. |
 
-Still unchanged: L5 (hooks fail open on internal git errors), L6 (tag moves are outside the guard scope), L7 (`verify-artifact` unreadable and mismatch share exit 1), L9 (documentation freshness is continuous maintenance; the 0.7.4 protocol and new-machine examples are refreshed for this release). No claim is made for those four.
+Still unchanged in 0.7.4 (L5–L7 are closed in 0.8.0 below): L5 (hooks fail open on internal git errors), L6 (tag moves are outside the guard scope), L7 (`verify-artifact` unreadable and mismatch share exit 1), L9 (documentation freshness is continuous maintenance; the 0.7.4 protocol and new-machine examples are refreshed for this release). No claim is made for those four in 0.7.4.
+
+## Low findings, disposition in 0.8.0 (2026-12-23)
+
+0.8.0 closes L5, L6 and L7 with failure-first reproductions and regressions. L9 is continuous maintenance: this release refreshed the status documents but does not claim a permanent fix.
+
+| # | Finding | Disposition in 0.8.0 |
+| --- | --- | --- |
+| L5 | hooks fail open on internal git errors | Closed: every Git query the three hooks rely on is checked. A failed query prints `FAIL-CLOSED` and refuses; expected lookup misses (detached HEAD, missing upstream) stay explicit. Three throwaway tests run the hooks outside a repository and pin the refusal. |
+| L6 | tag moves/deletes outside the guard scope | Closed locally and on push: `reference-transaction` pins existing tags and `pre-push` refuses moving/deleting an existing remote tag. New one-command escapes `ALLOW_TAG_REWRITE=1` (move) and existing delete escapes are tested. The GitHub ruleset still targets `refs/heads/main` only; a clone without hooks or a server-side tag change is outside the guard, and the docs say so. |
+| L7 | `verify-artifact` unreadable file and mismatch share exit 1 | Closed: unreadable artifacts now exit 70; mismatch stays 1; bad digest stays 64. README, the new-machine guide and artifact tests pin the distinction. |
+| L9 | documentation freshness | Continuous maintenance: README, PORTING, METHODOLOGY, git-guards and the new-machine guide were refreshed for 0.8.0; no permanent-fix claim. |
+
+The bounded `apply` pilot is implemented in 0.8.0 (methodology/PORTING.md §2.4). It is a whitelist-only, explicit-confirm, backup/journal/rollback path for `patch-duplicate-row`; it is not a general repair engine.

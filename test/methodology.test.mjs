@@ -69,14 +69,16 @@ test('the methodology exports only the implemented surface', async () => {
   assert.deepEqual(Object.keys(await import('../methodology/conformance/lib.mjs')).sort(), [
     'METHODOLOGY_VERSION',
     'detectConflicts',
+    'journalIdFor',
     'plan',
+    'rollbackCommandFor',
     'validateReport',
     'verify',
   ], 'adding plan/verify means updating PORTING and this test together');
 });
 
 test('methodology does not import the kernel or an adapter', async () => {
-  for (const rel of ['methodology/conformance/lib.mjs', 'methodology/conformance/run.mjs']) {
+  for (const rel of ['methodology/conformance/lib.mjs', 'methodology/conformance/run.mjs', 'methodology/conformance/apply.mjs']) {
     const text = await readFile(path.join(ROOT, rel), 'utf8');
     for (const forbidden of ["from '../lib", 'from "../lib', "from '../adapters", 'from "../adapters']) {
       assert.ok(!text.includes(forbidden), rel + ' imports ' + forbidden);

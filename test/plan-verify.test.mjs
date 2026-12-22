@@ -58,7 +58,9 @@ test('a duplicate patch row becomes a dry-run config action with a rollback', ()
   assert.equal(action.beforeSha256, sha('a'));
   assert.equal(action.afterSha256, null, 'an unknown result stays null');
   assert.equal(action.backupRef, target + '.mugendai.bak');
-  assert.match(action.rollbackCmd, /restore/);
+  assert.match(action.rollbackCmd, /rollback --journal-id/);
+  assert.match(action.journalId, /^[0-9a-f]{16}$/);
+  assert.ok(action.rollbackCmd.includes(action.journalId));
   assert.equal(action.blastRadius, 'profile');
   assert.equal(action.dryRun, true);
 });

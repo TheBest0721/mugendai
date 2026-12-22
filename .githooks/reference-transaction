@@ -1,14 +1,16 @@
 #!/bin/sh
-# mugendai git guard: last line of defence for branch refs.
+# mugendai git guard: last line of defence for branch and tag refs.
 #
 # Git runs this for every reference transaction. Unlike pre-rebase it cannot be
 # bypassed with --no-verify, and unlike a pre-commit hook it sees the branch
 # pointer move rather than the content of one commit. It fires on reset --hard,
-# on the final ref move of a rebase, on amend, and on branch deletion.
+# on the final ref move of a rebase, on amend, on branch deletion, and on
+# tag creation/moves/deletion.
 #
-# Two deliberate, narrow escapes (scope them to one command):
-#   ALLOW_REF_DELETE=1   allow a deletion that would orphan commits
-#   ALLOW_REF_REWRITE=1  allow a non-fast-forward move over published commits
+# Narrow escapes (scope them to one command):
+#   ALLOW_REF_DELETE=1   allow deleting a branch/tag that would orphan commits
+#   ALLOW_REF_REWRITE=1  allow a non-fast-forward branch move over published commits
+#   ALLOW_TAG_REWRITE=1  allow moving an existing tag
 set -u
 
 state="${1:-}"
@@ -16,9 +18,54 @@ state="${1:-}"
 
 ZERO=0000000000000000000000000000000000000000
 rc=0
+gd_out=""
+gd_rc=0
+gd_run() {
+  allowed="$1"
+  shift
+  gd_out=$(git "$@" 2>/dev/null)
+  gd_rc=$?
+  case " $allowed " in
+    *" $gd_rc "*) return 0 ;;
+  esac
+  printf 'git-guard: FAIL-CLOSED: git %s failed (exit %s); refusing rather than guessing.\n' "$1" "$gd_rc" >&2
+  exit 1
+}
 
 while read -r old new ref; do
-  case "$ref" in refs/heads/*) ;; *) continue ;; esac
+  case "$ref" in
+    refs/heads/*) ;;
+    refs/tags/*)
+      if [ "$new" = "$ZERO" ]; then
+        [ "${ALLOW_REF_DELETE:-0}" = "1" ] && continue
+        tip="$old"
+        if [ "$tip" = "$ZERO" ]; then
+          gd_run "0 1" rev-parse --verify --quiet "$ref"
+          tip="$gd_out"
+        fi
+        [ -n "$tip" ] || continue
+        printf 'git-guard: REFUSED delete of tag %s: tags are pinned once created.\n' "$ref" >&2
+        printf 'git-guard: keep the tag, or force with: ALLOW_REF_DELETE=1 git tag -d <tag>\n' >&2
+        rc=1
+        continue
+      fi
+      if [ "$old" = "$ZERO" ]; then
+        gd_run "0 1" rev-parse --verify --quiet "$ref"
+        old="$gd_out"
+        [ -n "$old" ] || continue
+      fi
+      [ "$old" = "$new" ] && continue
+      if [ "${ALLOW_TAG_REWRITE:-0}" = "1" ]; then
+        printf 'git-guard: ALLOW_TAG_REWRITE=1, moving tag %s.\n' "$ref" >&2
+        continue
+      fi
+      printf 'git-guard: REFUSED move of tag %s: tags are pinned once created.\n' "$ref" >&2
+      printf 'git-guard: a real correction needs: ALLOW_TAG_REWRITE=1 <the same command>\n' >&2
+      rc=1
+      continue
+      ;;
+    *) continue ;;
+  esac
 
   if [ "$new" = "$ZERO" ]; then
     [ "${ALLOW_REF_DELETE:-0}" = "1" ] && continue
@@ -26,14 +73,23 @@ while read -r old new ref; do
     # and git branch -D both do here). Read the ref itself: at the prepared
     # state the ref still holds its old value; only the commit removes it.
     tip="$old"
-    [ "$tip" = "$ZERO" ] && tip=$(git rev-parse --verify --quiet "$ref" 2>/dev/null)
-    [ -n "$tip" ] || continue
-    others=$(git for-each-ref --format='%(refname)' refs/heads refs/remotes refs/tags 2>/dev/null | grep -v -x -F -- "$ref" || true)
-    if [ -n "$others" ]; then
-      orphaned=$(git rev-list "$tip" --not $others 2>/dev/null | head -n 1)
-    else
-      orphaned=$(git rev-list "$tip" 2>/dev/null | head -n 1)
+    if [ "$tip" = "$ZERO" ]; then
+      gd_run "0 1" rev-parse --verify --quiet "$ref"
+      tip="$gd_out"
     fi
+    [ -n "$tip" ] || continue
+    gd_run "0" for-each-ref --format='%(refname)' refs/heads refs/remotes refs/tags
+    if [ -n "$gd_out" ]; then
+      others=$(printf '%s\n' "$gd_out" | grep -v -x -F -- "$ref" || true)
+    else
+      others=""
+    fi
+    if [ -n "$others" ]; then
+      gd_run "0" rev-list "$tip" --not $others
+    else
+      gd_run "0" rev-list "$tip"
+    fi
+    orphaned=$(printf '%s\n' "$gd_out" | head -n 1)
     [ -n "$orphaned" ] || continue
     {
       printf 'git-guard: REFUSED delete of %s: it holds commits no other ref reaches.\n' "$ref"
@@ -46,14 +102,18 @@ while read -r old new ref; do
   # The same all-zero old value can appear on a move that does not pass the
   # expected value; resolve it from the ref before judging the move.
   if [ "$old" = "$ZERO" ]; then
-    old=$(git rev-parse --verify --quiet "$ref" 2>/dev/null)
+    gd_run "0 1" rev-parse --verify --quiet "$ref"
+    old="$gd_out"
     [ -n "$old" ] || continue
   fi
-  git merge-base --is-ancestor "$old" "$new" 2>/dev/null && continue
+  gd_run "0 1" merge-base --is-ancestor "$old" "$new"
+  [ "$gd_rc" -eq 0 ] && continue
 
-  dropped=$(git rev-list "$new..$old" 2>/dev/null)
+  gd_run "0" rev-list "$new..$old"
+  dropped="$gd_out"
   [ -n "$dropped" ] || continue
-  published=$(git rev-list --remotes 2>/dev/null)
+  gd_run "0" rev-list --remotes
+  published="$gd_out"
   [ -n "$published" ] || continue
   shared=$(printf '%s\n%s\n' "$dropped" "$published" | sort | uniq -d)
   [ -n "$shared" ] || continue

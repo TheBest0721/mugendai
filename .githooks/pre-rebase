@@ -10,19 +10,43 @@
 #   $2  branch    the branch being rebased (absent when rebasing HEAD)
 set -u
 
+gd_out=""
+gd_rc=0
+gd_run() {
+  allowed="$1"
+  shift
+  gd_out=$(git "$@" 2>/dev/null)
+  gd_rc=$?
+  case " $allowed " in
+    *" $gd_rc "*) return 0 ;;
+  esac
+  printf 'git-guard: FAIL-CLOSED: git %s failed (exit %s); refusing rather than guessing.\n' "$1" "$gd_rc" >&2
+  exit 1
+}
+
 upstream="${1:-}"
-branch="${2:-$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)}"
+branch="${2:-}"
+if [ -z "$branch" ]; then
+  gd_run "0 1" symbolic-ref --quiet --short HEAD
+  branch="$gd_out"
+fi
 [ -n "$branch" ] || exit 0
 
-if [ -n "$upstream" ] && git rev-parse --verify --quiet "$upstream^{commit}" >/dev/null 2>&1; then
-  rewrites=$(git rev-list "$upstream..$branch" 2>/dev/null)
+if [ -n "$upstream" ]; then
+  gd_run "0 1" rev-parse --verify --quiet "$upstream^{commit}"
+  if [ "$gd_rc" -eq 0 ]; then
+    gd_run "0" rev-list "$upstream..$branch"
+  else
+    gd_run "0" rev-list "$branch"
+  fi
 else
-  # --root (or an unresolvable upstream): assume the whole branch.
-  rewrites=$(git rev-list "$branch" 2>/dev/null)
+  gd_run "0" rev-list "$branch"
 fi
+rewrites="$gd_out"
 [ -n "$rewrites" ] || exit 0
 
-published=$(git rev-list --remotes 2>/dev/null)
+gd_run "0" rev-list --remotes
+published="$gd_out"
 [ -n "$published" ] || exit 0
 
 shared=$(printf '%s\n%s\n' "$rewrites" "$published" | sort | uniq -d)

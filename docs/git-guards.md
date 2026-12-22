@@ -16,8 +16,8 @@ repository carries no license, so none of its code was copied.
 | Hook | Refuses | Escape, one command only |
 |---|---|---|
 | `pre-rebase` | A rebase whose rewrite set intersects commits reachable from any remote-tracking ref. | `git rebase --no-verify` |
-| `reference-transaction` | A non-fast-forward move of a branch that would drop published commits. A branch deletion that would orphan commits no other ref reaches. | `ALLOW_REF_REWRITE=1` / `ALLOW_REF_DELETE=1` |
-| `pre-push` | A non-fast-forward push to a branch, or deleting a remote branch. | `ALLOW_FORCE_PUSH=1` / `ALLOW_REMOTE_DELETE=1` |
+| `reference-transaction` | A non-fast-forward move of a branch that would drop published commits. A branch deletion that would orphan commits no other ref reaches. Moving or deleting an existing tag. | `ALLOW_REF_REWRITE=1` / `ALLOW_REF_DELETE=1` / `ALLOW_TAG_REWRITE=1` |
+| `pre-push` | A non-fast-forward push to a branch, deleting a remote branch, or moving/deleting an existing remote tag. | `ALLOW_FORCE_PUSH=1` / `ALLOW_REMOTE_DELETE=1` / `ALLOW_TAG_REWRITE=1` |
 
 `reference-transaction` is the load-bearing guard: `--no-verify` cannot skip
 it, and it sees the branch pointer move whether the cause was `rebase`,
@@ -26,7 +26,9 @@ exists to fail earlier with a clearer message. `pre-push` covers the case where
 history was already rewritten before the guard was installed.
 
 Local work is not blocked: fast-forward commits, merges, amending unpublished
-commits and deleting fully merged branches all pass.
+commits, deleting fully merged branches and creating a new tag all pass. An
+existing tag is pinned: `reference-transaction` refuses moving or deleting it,
+and `pre-push` refuses moving or deleting it on a remote.
 
 ## Install, check, remove
 
@@ -51,8 +53,11 @@ next to the refusal. A guard with no exit gets replaced by
 git rebase --no-verify                    # skip pre-rebase only; ref guard still applies
 ALLOW_REF_REWRITE=1 git reset --hard ...  # allow one non-fast-forward move
 ALLOW_REF_DELETE=1 git branch -D ...      # allow deleting one branch with unique commits
+ALLOW_REF_DELETE=1 git tag -d ...         # allow deleting one local tag
+ALLOW_TAG_REWRITE=1 git tag -f ...        # allow moving one local tag
 ALLOW_FORCE_PUSH=1 git push --force-with-lease ...
 ALLOW_REMOTE_DELETE=1 git push --delete ...
+ALLOW_TAG_REWRITE=1 git push --force ... refs/tags/...  # allow moving one remote tag
 ```
 
 Never set these in a profile or a wrapper: they are meant to be typed once, for
@@ -74,6 +79,15 @@ A guard that overstates itself is worse than no guard.
   the deletion check reads the ref directly at the prepared state.
 - **Windows has no executable bit.** Git for Windows runs the shebang; on POSIX
   `install` sets the mode and `check` verifies it.
+- **Git failures fail closed.** The hooks check the exit status of every Git
+  query they rely on. A corrupt repository or a failing `git` makes the guard
+  refuse with `FAIL-CLOSED`; it never reads empty output as permission to
+  proceed. Expected lookup misses (for example a missing upstream commit or a
+  detached HEAD) remain explicit, narrow cases.
+- **Tag protection is local and push-side only.** The hooks pin tags in this
+  clone and stop this clone from moving/deleting remote tags. The server-side
+  ruleset still targets `refs/heads/main`; it does not cover tags. A clone
+  without hooks, or a direct server-side tag change, is outside these hooks.
 - **Server-side rules are the only protection for other clones.** Enable a
   GitHub ruleset on `main` that blocks force pushes and deletions; the hooks
   protect this working copy, not the remote.
@@ -100,5 +114,6 @@ with `--no-verify` (branch ref unchanged, detached HEAD abort restores it),
 rebasing local-only commits, `reset --hard` over a published
 commit, deleting a branch with unique commits, deleting a merged branch, an
 ordinary commit, each rewrite/delete/force-push escape with its refusal, a force
-push with and without its escape, and the installer round-trip plus config-lock
-failure paths. They never touch a real repository.
+push with and without its escape, local and remote tag moves/deletes with their
+escapes, git-query failures on all three hooks, and the installer round-trip plus
+config-lock failure paths. They never touch a real repository.

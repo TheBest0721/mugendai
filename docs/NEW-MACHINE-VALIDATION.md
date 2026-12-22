@@ -1,7 +1,7 @@
 # Mugendai 新机验证手册
 
 > 更新：2026-12-23（Asia/Shanghai）
-> 基线：公开 v0.7.4（2026-12-23 发布）；2026-12-23 的新机实测记录是 v0.7.3。
+> 基线：公开 v0.8.0（2026-12-23 发布）；2026-12-23 的新机实测记录是 v0.7.3。
 > 适用：一台新装机器上的干净 DSH 环境（按 DSH 0.3.0-rc.4 + deep-ptc 2.9.9 写；历史会话 0 或 2 都可以，0 不是门槛）。
 > 2026-12-23 实测：非管理员新机按本手册跑出 l4 exit 0、summary.status=pass、hostP0=0（记 L3，不是 L4）；证据在 [docs/L3-EVIDENCE.md](L3-EVIDENCE.md) 的「New machine — 2026-12-23 (v0.7.3)」。
 >
@@ -12,7 +12,7 @@
 - **0 对话不是故障**。新机、新 DSH home 本来就没有历史会话；不需要为它删插件（deep-ptc 也不必删）。0 会话只说明这台机器是干净宿主，不是 Mugendai 的缺陷，也不提升证据等级。
 - **现在要做的是补新机证据**：用公开安装包在干净 DSH 上走一次 `verify-artifact` → 安装 → `l4 --json`，并记录新宿主上的 `doctor` / adapter-probe 观察。
 - **作者自己在新机上跑，仍然是 L3**。L4 必须是“不是作者、也不共享作者 checkout 的独立用户”在自己机器上的真实使用；[docs/L4-EVIDENCE.md](L4-EVIDENCE.md) 还是空表，L4 仍未完成。
-- 公开可下载的最新版是 **v0.7.4**（2026-12-23 发布）。2026-12-23 的新机实测是在 v0.7.3 上完成的，保留为 v0.7.3 的 L3 证据；要声称 v0.7.4 的新机结果，须用 v0.7.4 的 Release 资产重新跑一次并记新行。
+- 公开可下载的最新版是 **v0.8.0**（2026-12-23 发布）。2026-12-23 的新机实测是在 v0.7.3 上完成的，保留为 v0.7.3 的 L3 证据；要声称 v0.8.0 的新机结果，须用 v0.8.0 的 Release 资产重新跑一次并记新行。
 
 ## 2. 验证目标
 
@@ -22,20 +22,21 @@
 2. **Mugendai 对这台新宿主的观察是对的**：DSH 0.3.0-rc.4、deep-ptc 2.9.9 的新机 profile（0 或非 0 个会话）下，`doctor` 和 adapter probe 不崩、不误报 P0；warning / conflict 能逐项解释。
 3. **证据可以追溯**：记录 OS / Node、Mugendai 版本、渠道、SHA-256、`l4` 四项 verdict、退出码，以及 warning / conflict id。不是只留一句“跑通了”。
 
-这不是重做整个项目验收：不要求在新机重跑 118 项测试，也不是 L4 外部复现。范围与不做的事见第 6 节。
+这不是重做整个项目验收：不要求在新机重跑全部 136 项测试（135 通过、1 跳过），也不是 L4 外部复现。范围与不做的事见第 6 节。
 
 ## 3. 当前基线（2026-12-23 快照）
 
 | 项目 | 当前值 | 备注 |
 |---|---|---|
-| 公开最新 Release | v0.7.4（tag `v0.7.4`） | https://github.com/TheBest0721/mugendai/releases/tag/v0.7.4 |
-| 公开资产 | `mugendai-0.7.4.tgz`，39,550 B，SHA-256 `4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e` | 下载后以 `verify-artifact` 复核 |
-| 前一公开版本 | v0.7.3（tag `v0.7.3`，commit `512606c`） | 2026-12-23 的新机实测就是这一版（L3） |
-| 前一公开资产 | `mugendai-0.7.3.tgz`，37,793 B，SHA-256 `0239e27fffe02ca4afc3b56e50d7745b375154170d9636072689d0f7a068e056` | 仅作 v0.7.3 证据对照 |
+| 公开最新 Release | v0.8.0（tag `v0.8.0`） | https://github.com/TheBest0721/mugendai/releases/tag/v0.8.0 |
+| 公开资产 | `mugendai-0.8.0.tgz`，47,806 B，SHA-256 `edc9bd0eaf7598515f22776ba17c1188dee2bf29214af19f14caeaf24fc6dbbb` | 下载后以 `verify-artifact` 复核 |
+| 前一公开版本 | v0.7.4（tag `v0.7.4`，commit `be0a342`） | 上一轮已发布 |
+| 前一公开资产 | `mugendai-0.7.4.tgz`，39,550 B，SHA-256 `4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e` | 仅作 v0.7.4 证据对照 |
+| 新机实测版本 | v0.7.3（tag `v0.7.3`，commit `512606c`） | 2026-12-23 的新机 L3 实测就是这一版 |
 | 新机 DSH | 0.3.0-rc.4 | rc.4 发布说明：仅 Bash 工具参数兼容性优化 |
 | 新机 deep-ptc-mode | 2.9.9 | 2.9.9 的 `engines.dsh` 是 `>=0.3.0-rc.1`，覆盖 rc.4 |
 | L4 证据 | 无 | `docs/L4-EVIDENCE.md` 是空表 |
-| L3 现状 | CI 四 job 的 L3 已有；非管理员第二台机只有 v0.7.0 一行 | 这次是当前版本的 L3 复测；不能把旧行当新版本证据 |
+| L3 现状 | CI 四 job 的 L3 已有；非管理员第二台机有 v0.7.3 一行（2026-12-23） | 不能把旧行当新版本证据 |
 
 若执行时 Release 页面显示的资产名或 digest 与上面不同，以页面的正式资产为准，并先更新这张表；不要用过期 SHA。
 
@@ -70,22 +71,22 @@
 - DSH home：默认 `~/.dsh`；若设置了 `DSH_HOME`，记下实际路径。Windows 里是 `$env:DSH_HOME`。
 - 若 `node` / `npm` 不在 PATH：用 DSH 自带 `node.exe` 的完整路径；若它旁边没有 npm，可把官方 npm tarball 解压到临时目录，用 `node <npm 目录>\npm-cli.js install ...`。不要提权，也不要改 PATH。
 
-边界：Mugendai 只读 DSH home（profiles / sessions / skills / storages）；只写 `~/.mugendai` 和临时目录，不联网、不写 profile、不装插件。不要为了验证去动 DSH 配置或删插件。
+边界：本手册的 `doctor` / `check` / `l4` / `probe` 命令只读 DSH home（profiles / sessions / skills / storages）；只写 `~/.mugendai` 和临时目录，不联网、不写 profile、不装插件，也不调用 opt-in 的 `apply` 试点。不要为了验证去动 DSH 配置或删插件。
 
 ### 5.1 取公开物、核对字节、安装（Windows / PowerShell 7）
 
 ```powershell
-$version = '0.7.4'
+$version = '0.8.0'
 $tarball = Join-Path $env:TEMP "mugendai-$version.tgz"
 Invoke-WebRequest -Uri "https://github.com/TheBest0721/mugendai/releases/download/v$version/mugendai-$version.tgz" -OutFile $tarball
 
-$prefix = Join-Path $env:LOCALAPPDATA 'mgd-0.7.4'
+$prefix = Join-Path $env:LOCALAPPDATA 'mgd-0.8.0'
 New-Item -ItemType Directory -Force -Path $prefix | Out-Null
 npm install --prefix $prefix $tarball
 
 $mgd = Join-Path $prefix 'node_modules/mugendai/bin/mugendai.mjs'
 node $mgd version
-node $mgd verify-artifact --file $tarball --expect 4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e
+node $mgd verify-artifact --file $tarball --expect edc9bd0eaf7598515f22776ba17c1188dee2bf29214af19f14caeaf24fc6dbbb
 node $mgd check
 ```
 
@@ -94,19 +95,19 @@ node $mgd check
 macOS / Linux：
 
 ```sh
-curl -LO https://github.com/TheBest0721/mugendai/releases/download/v0.7.4/mugendai-0.7.4.tgz
-npm install --prefix "$HOME/.local/mgd-0.7.4" ./mugendai-0.7.4.tgz
-MGD="$HOME/.local/mgd-0.7.4/node_modules/mugendai/bin/mugendai.mjs"
+curl -LO https://github.com/TheBest0721/mugendai/releases/download/v0.8.0/mugendai-0.8.0.tgz
+npm install --prefix "$HOME/.local/mgd-0.8.0" ./mugendai-0.8.0.tgz
+MGD="$HOME/.local/mgd-0.8.0/node_modules/mugendai/bin/mugendai.mjs"
 node "$MGD" version
-node "$MGD" verify-artifact --file ./mugendai-0.7.4.tgz --expect 4af7c7300b4d876a872eb19eb595ec0a603c5ef6cb3e99a791f6d24c3aacd43e
+node "$MGD" verify-artifact --file ./mugendai-0.8.0.tgz --expect edc9bd0eaf7598515f22776ba17c1188dee2bf29214af19f14caeaf24fc6dbbb
 node "$MGD" check
 ```
 
 看结果：
 
-- `version` → `0.7.4`。
-- `verify-artifact` → `OK — sha256 4af7c730…d43e`，退出码 0。不匹配退出 1；摘要不是 64 位 hex 退出 64；都要停下来记失败，不要继续。
-- `check` → `OK — 25 file(s), 0 issue(s)`，退出码 0。
+- `version` → `0.8.0`。
+- `verify-artifact` → `OK — sha256 edc9bd0e…6dbbb`，退出码 0。不匹配退出 1；文件读不了退出 70；摘要不是 64 位 hex 退出 64；都要停下来记失败，不要继续。
+- `check` → `OK — 26 file(s), 0 issue(s)`，退出码 0。
 - 为什么还要 `verify-artifact`：包内锁只证明包内部自洽；**外部 SHA-256** 才证明拿到的是发布的那一份字节。
 - 安装用用户前缀，不改 PATH、不要求管理员；非管理员账号正好走这条 L3 变体路线。
 
@@ -162,12 +163,12 @@ Write-Output "doctor exit=$doctorExit; l4 exit=$l4Exit"
 
 2026-12-23 实测摘要：l4 exit 0、summary.status=pass、hostP0=0；warnings 是 `session-format` + `dsh-version`，conflicts 是 `session-compressed` + `host-version-unknown`；只设 `MUGENDAI_DSH_VERSION` 后两条版本类告警消失。完整记录见 [docs/L3-EVIDENCE.md](L3-EVIDENCE.md) 的新机行。
 
-### 5.5 可选：在新机上重跑已发布的 v0.7.4
+### 5.5 可选：在新机上重跑已发布的 v0.8.0
 
-v0.7.4 已经是公开产物；按 5.1 的版本与 SHA 直接跑即可，不需要候选传递。
+v0.8.0 已经是公开产物；按 5.1 的版本与 SHA 直接跑即可，不需要候选传递。
 
-1. 若只是验证 v0.7.4，用 5.1 的命令（`$version = '0.7.4'` 与 Release 的 SHA）。
-2. 记录里写清 `0.7.4 @ v0.7.4`，以及渠道=GitHub Release。
+1. 若只是验证 v0.8.0，用 5.1 的命令（`$version = '0.8.0'` 与 Release 的 SHA）。
+2. 记录里写清 `0.8.0 @ v0.8.0`，以及渠道=GitHub Release。
 3. 只有当运行的是未发布字节（例如本地重打包）时，才标 candidate，并注明 commit 与“未发布”，不能算公开渠道证据。
 
 旧候选包 `be55a397…f7bc` 只是 2026-12-22 的历史候选，不再是发布物；核对公开资产请用上面的 SHA。
@@ -213,13 +214,13 @@ conflicts 明细（id × 数量）：
 - 不要只留“PASS”，却不记版本 / 渠道 / SHA / exit / warning id。
 - 不要用 source checkout 或现场 `npm pack` 的新包冒充“公开发布物验证”。公开渠道就下载 Release asset；否则单列为候选。
 - 不要从单台机器推“跨平台支持”。一行只覆盖该人、该平台、该版本。
-- 不要顺手修 profile、删备份、删压缩会话；Mugendai 是只读探针，这次只观察。
-- 不要把 v0.7.3 的新机结果写成 v0.7.4 的证据：版本 / SHA 要逐字对上；v0.7.4 虽已发布，但需要针对它的新跑行。
+- 不要顺手修 profile、删备份、删压缩会话；本手册的验证命令是只读探针，这次只观察，不调用 opt-in 的 `apply` 试点。
+- 不要把 v0.7.3 的新机结果写成 v0.8.0 的证据：版本 / SHA 要逐字对上；v0.8.0 需要针对它的新跑行。
 
 ## 6. 不在本次范围 / 还开着的事
 
-- `apply` 仍未实现；这次验证只涉及检测、dry-run plan 与 verify 的报告路径，不测试不存在的 `apply`。
-- 上轮复核遗留低危 L5（钩子遇内部错误 fail-open）、L6（tag 改写不在守卫范围）、L7（verify-artifact 不可读与不匹配同退出 1）、L9（文档新鲜度）都不是新机验收入口；不在本轮顺手处理。
+- `apply` 试点已在 0.8.0 实现（白名单 patch 重复行、显式 `--confirm`、备份/journal/回滚），但不在新机验收入口；这次验证只涉及检测、dry-run plan 与 verify 的报告路径，不要对真实 DSH home 运行 `apply`。
+- L5（钩子内部错误 fail-closed）、L6（本地与 push 侧 tag 守卫）、L7（verify-artifact 读不了退出 70）已在 0.8.0 关闭；L9（文档新鲜度）是持续维护。它们都不是新机验收入口。
 - 不重跑全量 `npm test`：CI 已在 Ubuntu / Windows × Node 22 / 24 覆盖；除非你改了代码。新机默认只按第 5 节跑发布物安装链和 l4。
 - 新机验证不改 GitHub 远端、tag、Release、npm、ruleset；发布另按 docs/RELEASE.md。
 - 不做 L4；需要外部独立用户真实使用，0 对话的新机不能替代外部用户。

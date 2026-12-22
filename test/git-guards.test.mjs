@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, cpSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, cpSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import process from 'node:process';
@@ -29,6 +29,33 @@ const ENV = {
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_TERMINAL_PROMPT: '0',
 };
+
+function shellExecutable() {
+  if (process.platform !== 'win32') return 'sh';
+  const execPath = spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim();
+  const candidates = [
+    path.resolve(execPath, '..', '..', '..', 'bin', 'sh.exe'),
+    path.resolve(execPath, '..', '..', '..', 'usr', 'bin', 'sh.exe'),
+    'sh',
+  ];
+  return candidates.find((candidate) => candidate === 'sh' || existsSync(candidate)) || 'sh';
+}
+const SH = shellExecutable();
+
+// Call a hook in a directory that is not a git repository. Every git query fails;
+// a guard must refuse (fail closed) rather than read the empty output as "allow".
+function hookOutsideRepo(hook, args = [], input = '') {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'mgd-guards-broken-'));
+  try {
+    const file = path.join(ROOT, '.githooks', hook).replaceAll('\\', '/');
+    const r = spawnSync(SH, [file, ...args], {
+      cwd: base, encoding: 'utf8', env: ENV, input, windowsHide: true,
+    });
+    return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
+  } finally {
+    cleanup(base);
+  }
+}
 
 function git(cwd, args, env = {}) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...ENV, ...env }, windowsHide: true });
@@ -192,6 +219,26 @@ test('refuses deleting a branch that holds unique commits', () => {
   }
 });
 
+test('a git query failure in pre-rebase fails closed', () => {
+  const r = hookOutsideRepo('pre-rebase', ['HEAD~1', 'main']);
+  assert.notEqual(r.code, 0, 'a broken git environment must not pass the guard');
+  assert.match(r.err, /FAIL-CLOSED/);
+});
+
+test('a git query failure in reference-transaction fails closed', () => {
+  const input = '1'.repeat(40) + ' ' + '2'.repeat(40) + ' refs/heads/main\n';
+  const r = hookOutsideRepo('reference-transaction', ['prepared'], input);
+  assert.notEqual(r.code, 0, 'a broken git environment must not pass the ref guard');
+  assert.match(r.err, /FAIL-CLOSED/);
+});
+
+test('a git query failure in pre-push fails closed', () => {
+  const input = 'refs/heads/main ' + '1'.repeat(40) + ' refs/heads/main ' + '2'.repeat(40) + '\n';
+  const r = hookOutsideRepo('pre-push', [], input);
+  assert.notEqual(r.code, 0, 'a broken git environment must not pass the push guard');
+  assert.match(r.err, /FAIL-CLOSED/);
+});
+
 test('allows deleting a fully merged branch', () => {
   const r = makeRepo();
   try {
@@ -218,6 +265,60 @@ test('the ref deletion escape works for one branch deletion', () => {
     const out = git(r.work, ['branch', '-D', 'backup'], { ALLOW_REF_DELETE: '1' });
     assert.equal(out.code, 0, out.err);
     assert.notEqual(git(r.work, ['rev-parse', '--verify', 'backup']).code, 0);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('refuses moving or deleting a tag and honours the one-command escapes', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    assert.equal(git(r.work, ['tag', 'v-test']).code, 0);
+    commit(r.work, 'b.txt', 'c2');
+    install(r.work);
+    const before = git(r.work, ['rev-parse', 'v-test']).out.trim();
+    const moved = git(r.work, ['tag', '-f', 'v-test']);
+    assert.notEqual(moved.code, 0, 'moving an existing tag should be refused');
+    assert.match(moved.err, /REFUSED move of tag refs\/tags\/v-test/);
+    assert.equal(git(r.work, ['rev-parse', 'v-test']).out.trim(), before);
+    const movedOk = git(r.work, ['tag', '-f', 'v-test'], { ALLOW_TAG_REWRITE: '1' });
+    assert.equal(movedOk.code, 0, movedOk.err);
+    assert.equal(git(r.work, ['rev-parse', 'v-test']).out.trim(), head(r.work));
+    const deleted = git(r.work, ['tag', '-d', 'v-test']);
+    assert.notEqual(deleted.code, 0, 'deleting a tag should be refused');
+    assert.match(deleted.err, /REFUSED delete of tag refs\/tags\/v-test/);
+    assert.equal(git(r.work, ['rev-parse', '--verify', 'v-test']).code, 0);
+    const deletedOk = git(r.work, ['tag', '-d', 'v-test'], { ALLOW_REF_DELETE: '1' });
+    assert.equal(deletedOk.code, 0, deletedOk.err);
+    const fresh = git(r.work, ['tag', 'v-new']);
+    assert.equal(fresh.code, 0, 'creating a new tag must still work: ' + fresh.err);
+  } finally {
+    cleanup(r.base);
+  }
+});
+
+test('refuses moving or deleting a remote tag and honours the one-command escapes', () => {
+  const r = makeRepo();
+  try {
+    commit(r.work, 'a.txt', 'c1');
+    assert.equal(git(r.work, ['tag', 'v-pub']).code, 0);
+    assert.equal(git(r.work, ['push', '-q', 'origin', 'v-pub']).code, 0);
+    const oldTag = git(r.remote, ['rev-parse', 'refs/tags/v-pub']).out.trim();
+    install(r.work);
+    commit(r.work, 'b.txt', 'c2');
+    assert.equal(git(r.work, ['tag', '-f', 'v-pub'], { ALLOW_TAG_REWRITE: '1' }).code, 0);
+    const refused = git(r.work, ['push', '--force', 'origin', 'v-pub']);
+    assert.notEqual(refused.code, 0, 'moving a remote tag should be refused');
+    assert.match(refused.err, /REFUSED move of remote tag refs\/tags\/v-pub/);
+    assert.equal(git(r.remote, ['rev-parse', 'refs/tags/v-pub']).out.trim(), oldTag);
+    const allowed = git(r.work, ['push', '--force', 'origin', 'v-pub'], { ALLOW_TAG_REWRITE: '1' });
+    assert.equal(allowed.code, 0, allowed.err);
+    const deleted = git(r.work, ['push', 'origin', '--delete', 'v-pub']);
+    assert.notEqual(deleted.code, 0, 'deleting a remote tag should be refused');
+    assert.match(deleted.err, /REFUSED delete of remote tag refs\/tags\/v-pub/);
+    const deletedOk = git(r.work, ['push', 'origin', '--delete', 'v-pub'], { ALLOW_REMOTE_DELETE: '1' });
+    assert.equal(deletedOk.code, 0, deletedOk.err);
   } finally {
     cleanup(r.base);
   }

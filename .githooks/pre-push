@@ -1,17 +1,56 @@
 #!/bin/sh
-# mugendai git guard: refuse a push that would replace published history.
+# mugendai git guard: refuse a push that would replace published branch/tag history.
 #
 # pre-push receives one line per ref on stdin:
 #   <local ref> <local sha> <remote ref> <remote sha>
-# Deleting a remote branch and any non-fast-forward update are refused; both
-# need the matching escape for one command.
+# Deleting a remote branch/tag and any non-fast-forward branch update are refused;
+# moving an existing remote tag is refused too. Each has a one-command escape.
 set -u
 
 ZERO=0000000000000000000000000000000000000000
 rc=0
+gd_out=""
+gd_rc=0
+gd_run() {
+  allowed="$1"
+  shift
+  gd_out=$(git "$@" 2>/dev/null)
+  gd_rc=$?
+  case " $allowed " in
+    *" $gd_rc "*) return 0 ;;
+  esac
+  printf 'git-guard: FAIL-CLOSED: git %s failed (exit %s); refusing rather than guessing.\n' "$1" "$gd_rc" >&2
+  exit 1
+}
 
 while read -r local_ref local_sha remote_ref remote_sha; do
-  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  case "$remote_ref" in
+    refs/heads/*) ;;
+    refs/tags/*)
+      if [ "$local_sha" = "$ZERO" ]; then
+        [ "${ALLOW_REMOTE_DELETE:-0}" = "1" ] && continue
+        {
+          printf 'git-guard: REFUSED delete of remote tag %s.\n' "$remote_ref"
+          printf 'git-guard: force with: ALLOW_REMOTE_DELETE=1 git push --delete <remote> <tag>\n'
+        } >&2
+        rc=1
+        continue
+      fi
+      [ "$remote_sha" = "$ZERO" ] && continue
+      [ "$local_sha" = "$remote_sha" ] && continue
+      if [ "${ALLOW_TAG_REWRITE:-0}" = "1" ]; then
+        printf 'git-guard: ALLOW_TAG_REWRITE=1, %s will be moved.\n' "$remote_ref" >&2
+        continue
+      fi
+      {
+        printf 'git-guard: REFUSED move of remote tag %s: tags are pinned once pushed.\n' "$remote_ref"
+        printf 'git-guard: force with: ALLOW_TAG_REWRITE=1 git push --force <remote> <tag>\n'
+      } >&2
+      rc=1
+      continue
+      ;;
+    *) continue ;;
+  esac
 
   if [ "$local_sha" = "$ZERO" ]; then
     [ "${ALLOW_REMOTE_DELETE:-0}" = "1" ] && continue
@@ -24,7 +63,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   [ "$remote_sha" = "$ZERO" ] && continue
-  git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null && continue
+  gd_run "0 1" merge-base --is-ancestor "$remote_sha" "$local_sha"
+  [ "$gd_rc" -eq 0 ] && continue
 
   if [ "${ALLOW_FORCE_PUSH:-0}" = "1" ]; then
     printf 'git-guard: ALLOW_FORCE_PUSH=1, %s will not fast-forward.\n' "$remote_ref" >&2

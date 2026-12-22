@@ -1,7 +1,7 @@
 {
   "schema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.7.4",
+  "version": "0.8.0",
   "contract": "mugendai.contract/1",
   "modules": [
     {
@@ -26,14 +26,15 @@
     {
       "id": "methodology",
       "entry": "methodology/conformance/run.mjs",
-      "description": "Host-agnostic methodology: conflict taxonomy, evidence schema, toy-host conformance",
-      "capabilities": { "read": ["methodology"], "write": [], "exec": [], "net": [] },
+      "description": "Host-agnostic methodology: conflict taxonomy, evidence schema, toy-host conformance, plan/verify and the safe apply pilot",
+      "capabilities": { "read": ["methodology"], "write": ["<explicit host root>"], "exec": [], "net": [] },
       "files": [
         "methodology/METHODOLOGY.md",
         "methodology/PORTING.md",
         "methodology/spec/conflict-report.schema.json",
         "methodology/spec/evidence-levels.md",
         "methodology/conformance/lib.mjs",
+        "methodology/conformance/apply.mjs",
         "methodology/conformance/run.mjs",
         "methodology/fixtures/toy-host/host.json",
         "methodology/fixtures/toy-host/README.md",
@@ -43,7 +44,7 @@
         "methodology/fixtures/toy-host/archive/old.tgz"
       ],
       "evidenceLevel": "L1",
-      "checks": ["node methodology/conformance/run.mjs"]
+      "checks": ["node methodology/conformance/run.mjs", "node --check methodology/conformance/apply.mjs"]
     },
     {
       "id": "l4",

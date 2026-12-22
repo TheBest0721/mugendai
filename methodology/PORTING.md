@@ -15,7 +15,7 @@ Status: trial | License: CC BY 4.0
 
 ## 2. What to implement
 
-The reference implementation implements `detect`, `plan` (dry-run only) and `verify`. `apply` (methodology step 5) is still specified but not implemented; do not claim it.
+The reference implementation implements `detect`, `plan` (dry-run document), `verify` and a bounded `apply` pilot (step 5) for config-only `patch-duplicate-row` actions. The pilot is not a general repair engine; see §2.4 for its whitelist and failure rules.
 
 ### 2.1 detect(env) — implemented
 
@@ -59,7 +59,7 @@ The reference implementation maps conflicts like this:
 
 Only a persistent host file has a plan target. A duplicate in an invocation overlay (`owner.ref` = `overlay/<name>`) is not a host path, so it stays a `none` action with a reason saying so; it is never mapped to a made-up `profiles/overlay/...` path.
 
-Two decisions the draft left open: `afterSha256` stays null when the result is unknown (a guessed hash would be a lie), and a conflict without a defined reversible fix becomes a `none` action instead of being dropped, so the plan still accounts for it. `apply` is not implemented: a plan is always `dryRun: true`.
+Two decisions the draft left open: `afterSha256` stays null when the result is unknown (a guessed hash would be a lie), and a conflict without a defined reversible fix becomes a `none` action instead of being dropped, so the plan still accounts for it. A plan is always a dry-run document (`dryRun: true`); `apply` consumes a plan only after the §2.4 checks.
 
 Action ids are unique within one plan document. If two conflicts would produce the same natural id (for example two invocation overlays with the same basename), the first keeps that id and later collisions receive `#2`, `#3`, and so on in report order. That suffix is part of the deterministic id, not a random UUID.
 
@@ -79,6 +79,31 @@ Rules: verify never writes; a failed comparison is evidence with a reason, not a
 The reference implementation compares the evidence refs the plan touches. Comparisons outside the plan are marked `expected: false`. `pass` is true only when every planned target changed and nothing outside the plan changed; schema problems and failed comparisons are evidence entries, never exceptions.
 
 Deletion is a change. A planned target present in `before` and absent from `after` is evidence `the planned target is missing after the change` and `pass` is false; a ref present only in `before` is `disappeared outside the plan` (`expected: false`). Absence is never treated as unchanged.
+
+### 2.4 apply(plan) — bounded pilot (0.8.0)
+
+The pilot is the only write path. It is a methodology fixture command, not a DSH-specific CLI: the runner's generic detection supplies the host-shaped fixture, and the same module can accept another detector later. Real `~/.dsh` was not written while validating it.
+
+**Whitelist and explicit selection.** Only `kind: config-only` actions whose conflict is `patch-duplicate-row` are executable. The target must be `cordis.patch.yml` (home scope) or `profiles/<one segment>/cordis.patch.yml` (profile scope). Overlay owners, unknown owners, absolute/`..` targets, unknown action kinds and non-dry-run plans are refused before any write. A home-scope action additionally needs `--allow-host-scope`. `apply` is dry-run unless `--confirm` is present; the plan must be `mugendai.plan/1` and every action must carry `dryRun: true`.
+
+```sh
+node methodology/conformance/run.mjs --root <toy-host-root> --plan > plan.json
+node methodology/conformance/apply.mjs --root <toy-host-root> --plan plan.json             # dry-run
+node methodology/conformance/apply.mjs --root <toy-host-root> --plan plan.json --confirm
+node methodology/conformance/apply.mjs rollback --root <toy-host-root> --journal-id <id> --confirm
+```
+
+The conformance runner needs the fixture's `expected.json`. The apply command returns a `mugendai.apply/1` result; the journal uses `mugendai.apply-journal/1`.
+
+**Revalidation before write.** `apply` re-runs detection, validates the fresh report, regenerates the plan and requires every executable action's id, target and `beforeSha256` to match. Every target must be a regular file reached without symlink components, and its current bytes must still match `beforeSha256`. Missing, unreadable, non-regular or changed boundary files abort before any write; so do an existing backup or journal.
+
+**What is changed.** Only top-level patch items are judged. A row id declared more than once has its earlier items removed and its last item kept, making “later wins” explicit. Non-duplicate items are not rewritten; nested `- id:` rows (indented) are not counted. Column-0 lines that do not fit the list shape, comments/blanks/document markers abort instead of being guessed. The file must be valid UTF-8; a BOM and original line endings are preserved.
+
+**Backup, journal, atomic write.** Before writing, keep `<target>.mugendai.bak` with the exact original bytes and create `.mugendai/journal/<journalId>.json` exclusively with `{planId, target, beforeSha256, afterSha256, backupRef, ts, rollbackCmd}` (plus schema, id and state). The new bytes are written to a same-directory temporary file, synced, then renamed over the target.
+
+**Post-write verification and rollback.** `apply` re-detects and calls `verify(plan, before, after)`. If verification fails, every applied action is rolled back and the command exits non-zero. The journal's `rollbackCmd` is a real executable command (not a description); `rollback` checks current bytes against `afterSha256` and the backup against `beforeSha256`, restores atomically, and appends a rollback record to the journal. A target changed after apply makes rollback refuse rather than overwrite it.
+
+**Limits.** This is a pilot for one reversible conflict class; there is no general repair, no network action and no DSH-specific plan/apply CLI. Tests use temporary fixtures only. A host adapter that wants to expose it must pass its own detector and still obey the whitelist, explicit root, confirmation and rollback rules.
 
 ## 3. Provide a fixture
 

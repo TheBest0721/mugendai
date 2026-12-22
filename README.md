@@ -21,10 +21,10 @@ node bin/mugendai.mjs doctor --json             # 机器读
 node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 node bin/mugendai.mjs l4 --json                 # 外部验证报告（脱敏，可直接回传）
-node bin/mugendai.mjs verify-artifact --file mugendai-0.7.4.tgz --expect <sha256>   # 发布件核对
+node bin/mugendai.mjs verify-artifact --file mugendai-0.8.0.tgz --expect <sha256>   # 发布件核对
 ```
 
-退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配；用法错误 64，清单读不了 70。
+退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配 / 70 文件读不了；用法错误 64，清单读不了 70。
 
 ## 安装与自检
 
@@ -52,15 +52,15 @@ mugendai l4 --json     # 四步自检，脱敏，可直接贴回 issue
 
 ## 它读什么、不读什么
 
-只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。
+默认命令只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。
 不读：.credentials.yaml、任何 key、任何会话正文。
-不写：不写 profile、不装插件、不发网络请求。
+默认命令不写 profile、不装插件、不发网络请求。唯一 opt-in 写入口是 methodology 的 apply 试点（见下）：它只写显式 `--root` 指定的 host root，要求 `--confirm`，且只处理白名单里的 patch 重复行。
 环境变量：MUGENDAI_DSH_VERSION（覆盖宿主版本）、MUGENDAI_FINGERPRINT_SALT（给指纹加盐，默认空）。
 
 ## v0 的边界
 
-- 没有插件形态，没有网络上报，没有自动修复；
-- 只做探测与导出，不改任何东西；
+- 没有插件形态，没有网络上报，也没有自动修复；
+- 默认只做探测与导出；apply 试点是显式、白名单、可回滚的 opt-in 写路径，只面向显式 root 的 patch 重复行；
 - 反馈是**手动导出**的 JSON，脱敏后由你决定发给谁。
 
 ## 命名
@@ -75,7 +75,20 @@ Code: MIT. Methodology docs: CC BY 4.0. Schemas and fixtures: MIT. See LICENSES.
 
 The host-agnostic method, conflict schema, toy-host fixture and conformance runner live in methodology/. Start with methodology/METHODOLOGY.md; porting notes are in methodology/PORTING.md. The methodology does not import the kernel or any adapter.
 
-Implementation status: the reference implementation performs detection, report validation, a dry-run `plan` and a read-only `verify` (methodology/PORTING.md §2.2–2.3). `apply` is specified but not implemented.
+Implementation status: the reference implementation performs detection, report validation, a dry-run `plan`, a read-only `verify`, and a bounded `apply` pilot for config-only `patch-duplicate-row` actions (methodology/PORTING.md §2.2–2.4). Other conflict classes remain plan-only.
+
+### Safe apply pilot (0.8.0)
+
+`apply` is no longer specification-only. The pilot is still dry-run by default and writes only with `--confirm`. It accepts only `config-only` actions for `patch-duplicate-row` on a profile or home patch; home-level actions also need `--allow-host-scope`. Before writing it re-detects and checks `beforeSha256`, refuses symlinks/path escapes, keeps an exact `.mugendai.bak` plus a journal, writes atomically, runs `verify`, and rolls back automatically when verification fails. The full whitelist, journal shape and rollback rules are in methodology/PORTING.md §2.4.
+
+```bash
+node methodology/conformance/run.mjs --root <toy-host-root> --plan > plan.json
+node methodology/conformance/apply.mjs --root <toy-host-root> --plan plan.json             # dry-run
+node methodology/conformance/apply.mjs --root <toy-host-root> --plan plan.json --confirm
+node methodology/conformance/apply.mjs rollback --root <toy-host-root> --journal-id <id> --confirm
+```
+
+The runner needs the conformance fixture's `expected.json`; this is a methodology pilot, not a DSH-specific plan/apply CLI. Real `~/.dsh` was not written in this round.
 
 ## DSH adapter
 

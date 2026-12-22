@@ -21,4 +21,4 @@ if (missing.length || extra.length) {
   console.error('conflict set mismatch; missing=' + JSON.stringify(missing) + ' extra=' + JSON.stringify(extra));
   process.exit(1);
 }
-console.log(JSON.stringify(args.includes('--plan') ? plan(report) : report, null, 2));
+console.log(JSON.stringify(args.includes('--plan') ? plan(report, { root }) : report, null, 2));

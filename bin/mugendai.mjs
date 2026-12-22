@@ -245,7 +245,9 @@ try {
         if (!r.ok) { console.error('expected ' + r.expected); process.exitCode = 1; }
       } catch (e) {
         console.error('verify-artifact: ' + (e && e.message ? e.message : e));
-        process.exitCode = 1;
+        // A missing/unreadable artifact is an I/O failure, not a digest mismatch.
+        // Keep exit 1 meaning "the bytes are not the expected release".
+        process.exitCode = 70;
       }
     }
   } else {

@@ -1,6 +1,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const sha = (value) => crypto.createHash('sha256').update(Buffer.isBuffer(value) ? value : String(value)).digest('hex');
 const nowIso = () => new Date().toISOString();
@@ -42,6 +43,46 @@ function conflictBase(command, sampledAt, hashSeed) {
   };
 }
 
+// Top-level patch rows are the only rows a duplicate check may judge. Nested
+// `- id:` lines under a row's config are legitimate and must not be counted.
+function topLevelPatchRows(text) {
+  const counts = new Map();
+  for (const match of text.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
+    counts.set(match[1], (counts.get(match[1]) || 0) + 1);
+  }
+  return counts;
+}
+
+async function addPatchDuplicates({ root, ownerRef, rel, command, sampledAt, evidence, conflicts }) {
+  let raw;
+  try { raw = await readFile(path.join(root, rel)); } catch { return; }
+  const ev = evidenceFor('E-patch-' + ownerRef, rel, raw, sampledAt);
+  evidence.push(ev);
+  const counts = topLevelPatchRows(raw.toString('utf8'));
+  const duplicated = [...counts.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
+  if (!duplicated.length) return;
+  const base = conflictBase(command, sampledAt, 'patch-duplicate-row:' + ownerRef + ':' + duplicated.join(','));
+  conflicts.push({
+    ...base,
+    id: 'patch-duplicate-row',
+    domain: 'patch',
+    summary: ownerRef === 'home'
+      ? 'A patch row id is declared more than once in the home patch'
+      : 'A patch row id is declared more than once in one profile patch',
+    owner: { kind: 'host', ref: ownerRef },
+    severity: 'warn',
+    mugendaiCapability: { claim: 'Counts top-level patch row ids without interpreting the patch', status: 'verified', evidenceRef: ev.id },
+    advantage: { text: 'A silently shadowed row is visible before it changes behaviour', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
+    notClaimed: ['Does not decide which declaration wins', 'Does not parse the patch body'],
+    unknowns: ['Whether the later declaration is intentional'],
+    decision: {
+      forModel: 'Report the duplicated row ids and the owner; do not pick a winner.',
+      forUser: 'Merge the declarations or remove the shadowed one.',
+    },
+    affected: duplicated.map((id) => ({ ref: id, detail: 'declared ' + counts.get(id) + ' times' })),
+  });
+}
+
 export async function detectConflicts(root, opts = {}) {
   const sampledAt = opts.sampledAt || nowIso();
   const version = opts.version || METHODOLOGY_VERSION;
@@ -79,6 +120,11 @@ export async function detectConflicts(root, opts = {}) {
     const pkg = pkgFile.value;
     const ev = evidenceFor('E-' + profile, rel, pkgFile.raw, sampledAt);
     evidence.push(ev);
+
+    await addPatchDuplicates({
+      root, ownerRef: profile, rel: 'profiles/' + profile + '/cordis.patch.yml',
+      command, sampledAt, evidence, conflicts,
+    });
 
     const seenBundles = new Set();
     for (const bundle of (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || []) {
@@ -143,6 +189,8 @@ export async function detectConflicts(root, opts = {}) {
   }
 
 
+  await addPatchDuplicates({ root, ownerRef: 'home', rel: 'cordis.patch.yml', command, sampledAt, evidence, conflicts });
+
   return {
     schema: 'mugendai.conflict-report/1',
     generatedAt: sampledAt,
@@ -191,6 +239,26 @@ export function validateReport(report) {
 const PLAN_SCHEMA = 'mugendai.plan/1';
 const VERIFY_SCHEMA = 'mugendai.verify/1';
 
+function shellArg(value) {
+  const text = String(value);
+  if (text.includes('"')) throw new Error('path contains a double quote');
+  return '"' + text + '"';
+}
+
+// A journal id is deterministic from the action that caused it. The plan can
+// therefore carry the exact rollback command before apply creates the journal.
+export function journalIdFor(action) {
+  return sha([action && action.id, action && action.target, action && action.beforeSha256].join('\u0000')).slice(0, 16);
+}
+
+export function rollbackCommandFor({ root = null, journalId } = {}) {
+  const cli = fileURLToPath(new URL('./apply.mjs', import.meta.url));
+  const parts = [shellArg(process.execPath), shellArg(cli), 'rollback', '--journal-id', shellArg(journalId)];
+  if (root) parts.push('--root', shellArg(path.resolve(root)));
+  parts.push('--confirm');
+  return parts.join(' ');
+}
+
 // The patch layer a conflict points at, as a host-relative path. The adapter names
 // the owner; home is the only owner without a profile directory.
 function patchTargetFor(conflict) {
@@ -231,7 +299,7 @@ function plannedAction(conflict, report, index) {
         beforeSha256: evidence ? evidence.sha256 : null,
         afterSha256: null,
         backupRef: target + '.mugendai.bak',
-        rollbackCmd: 'restore ' + target + '.mugendai.bak -> ' + target,
+        rollbackCmd: null,
         blastRadius: conflict.owner && conflict.owner.ref === 'home' ? 'host' : 'profile',
         dryRun: true,
       };
@@ -270,7 +338,12 @@ export function plan(report, opts = {}) {
       id = id + '#' + ordinal;
     }
     usedIds.add(id);
-    return { ...action, id };
+    const withId = { ...action, id };
+    if (withId.kind !== 'none' && withId.target) {
+      const journalId = journalIdFor(withId);
+      return { ...withId, journalId, rollbackCmd: rollbackCommandFor({ root: opts.root, journalId }) };
+    }
+    return withId;
   });
   return {
     schema: PLAN_SCHEMA,

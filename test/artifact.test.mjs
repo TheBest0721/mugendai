@@ -61,3 +61,15 @@ test('the CLI exits 0 on a match, 1 on a mismatch and 64 without arguments', asy
     );
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the CLI exits 70 when the artifact cannot be read, not 1 (a mismatch)', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mugendai-artifact-missing-'));
+  const bin = path.join(ROOT, 'bin', 'mugendai.mjs');
+  const missing = path.join(dir, 'missing.tgz');
+  try {
+    assert.throws(
+      () => execFileSync(process.execPath, [bin, 'verify-artifact', '--file', missing, '--expect', '0'.repeat(64)], { encoding: 'utf8', stdio: 'pipe' }),
+      (e) => e.status === 70 && /ENOENT|no such file/i.test(String(e.stderr)),
+    );
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
