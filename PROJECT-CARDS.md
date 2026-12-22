@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F97,Q61,T33 -->
+<!-- deep-ptc:project-cards v1 next=R5,F98,Q62,T33 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=21 updated=2026-12-22T16:37:00.201Z -->
+<!-- card id=features kind=features rev=22 updated=2026-12-22T17:11:58.748Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -35,10 +35,11 @@
 - **F94** 0.7.2 已发布（tag 7a588ea，GitHub Release 488232184）：git 守卫（.githooks 三钩子 100755 + scripts/git-guards.mjs，10 自测）；五类冲突隔离注入测试（6 条）；虚拟 DSH 干净宿主 L2+ 证据（l4 PASS）；中英 release notes；103 测试在 Node 22/24 全绿；CI run 50347830040 四 job 绿（dcf65bc 修了 Linux hook 可执行位）。
 - **F95** 0.7.3：按 qwen4-max 复核修 6 项中危（M1 --redact 擦 spec；M2 patch-row-replaced 按 profile 独立栈；M3 verify 删目标判 fail；M4 overlay 不产假 target；M5 l4 用 validateReport；M6 scripts 3 文件进 manifest → 25 文件）；109 测试 Node 22/24 全绿；Release 488294912，tag 512606c，asset sha256 0239e27f…e056。main ruleset Protect main history（id 29929384）已生效：deletion + non_fast_forward、bypass 空、protected:true。
 - **F96** 0.7.4 已发布（2026-12-23）：tag be0a342，GitHub Release 493177799，asset 39,550 B / sha256 4af7c730…d43e；5 项低危 L1/L2/L3/L4/L8 关闭，118 测试在 Node 22/24 全绿；CI run 51111211742 四 job 绿；隔离安装与 verify-artifact 通过；README、L4-PROTOCOL、新机手册同步到 0.7.4。
+- **F97** 0.8.0 已发布（2026-12-23）：tag v0.8.0→c1f49c5，GitHub Release 493226748，asset 47,806 B / sha256 edc9bd0e…6dbbb；L5/L6/L7 关闭（钩子 fail-closed、本地+push 侧 tag 守卫、verify-artifact 读不了退出 70）；apply 白名单试点（备份/journal/原子写/verify 失败自动回滚/可执行 rollback）；136 tests / 135 pass / 1 skip 在 Node 22/24 全绿；CI run 51119048705 四 job 绿；隔离安装与公开下载 verify-artifact 通过。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=16 updated=2026-12-22T16:37:00.479Z -->
+<!-- card id=requirements kind=requirements rev=17 updated=2026-12-22T17:11:59.363Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -50,6 +51,7 @@
 - **Q58** [done] v0.7.2 已发布（2026-12-19）：tag 7a588ea、GitHub Release 488232184，正文与 notes 一致；CI run 50347830040 四 job 绿。
 - **Q59** [done] GitHub main ruleset 已配置并验证（2026-12-19）：Protect main history id 29929384，target refs/heads/main，enforcement active，deletion + non_fast_forward，bypass 空；/branches/main protected:true；docs/git-guards.md 已更新。
 - **Q60** [done] v0.7.4 已发布（2026-12-23）：tag `v0.7.4` → `be0a342`，GitHub Release 493177799，asset sha256 `4af7c730…d43e`；CI run 51111211742 四 job 绿；本地双 Node 118/118；公开下载复算与 verify-artifact 通过；12-23 非管理员新机 v0.7.3 已记 L3（非 L4）。仍开放：L4 外部用户（Q53）、L5/L6/L7/L9、apply。
+- **Q61** v0.8.0 之后的下一阶段：用公开 v0.8.0 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。Q60 当时开放的 L5/L6/L7/apply 已在 v0.8.0 关闭/实现。
 
 
 ## Mugendai 项目约定
