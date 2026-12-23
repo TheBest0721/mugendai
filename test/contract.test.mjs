@@ -37,6 +37,24 @@ async function run(mod, lock = null) {
   }
 }
 
+test('malformed manifest shapes become P0 issues, never an exception', async () => {
+  const shapes = [
+    ['non-object module', { ...manifest(BASE), modules: [null] }],
+    ['numeric entry', manifest({ ...BASE, entry: 5 })],
+    ['non-array modules', { ...manifest(BASE), modules: { 0: BASE } }],
+    ['non-array files', manifest({ ...BASE, files: 'lib/a.mjs' })],
+  ];
+  for (const [label, malformed] of shapes) {
+    const root = await fixture();
+    try {
+      const result = await checkProject({ root, manifest: malformed, lock: null });
+      assert.equal(result.ok, false, label + ' must fail the check');
+      assert.ok(result.issues.some((issue) => issue.code === 'manifest' && issue.level === 'P0'), label + ' must be reported as a manifest P0');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+});
 test('baseline: valid manifest passes', async () => {
   const r = await run(BASE);
   assert.equal(r.ok, true);

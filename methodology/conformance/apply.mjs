@@ -312,10 +312,16 @@ export async function applyPlan({ root, plan: planDoc, confirm = false, allowHos
   try {
     for (const item of prepared) {
       let targetReplaced = false;
+      // Only artifacts this invocation created may be removed on failure. A
+      // concurrent applier may own the backup/journal whose path we collided
+      // with; deleting it unconditionally destroyed the winner's rollback net.
+      let backupCreated = false;
+      let journalCreated = false;
       try {
         const current = await readFile(item.file.abs);
         if (sha(current) !== item.action.beforeSha256) fail('stale-before', 'target changed before write: ' + item.action.target);
-        await writeFile(item.backupAbs, current, { flag: 'wx' });
+        try { await writeFile(item.backupAbs, current, { flag: 'wx' }); backupCreated = true; }
+        catch (error) { if (error && error.code === 'EEXIST') fail('backup-exists', 'backup already exists: ' + item.action.backupRef); throw error; }
         const backup = await readFile(item.backupAbs);
         if (sha(backup) !== item.action.beforeSha256) fail('backup-verify-failed', 'backup readback does not match beforeSha256');
         const journal = {
@@ -330,7 +336,8 @@ export async function applyPlan({ root, plan: planDoc, confirm = false, allowHos
           rollbackCmd: rollbackCommandFor({ root: rootAbs, journalId: item.journalId }),
           state: 'prepared',
         };
-        await writeJsonExclusive(item.journalAbs, journal);
+        try { await writeJsonExclusive(item.journalAbs, journal); journalCreated = true; }
+        catch (error) { if (error && error.code === 'EEXIST') fail('journal-exists', 'journal already exists for ' + item.journalId); throw error; }
         item.journal = journal;
         await atomicWrite(item.file.abs, item.afterBytes, item.file.stat.mode);
         targetReplaced = true;
@@ -338,7 +345,10 @@ export async function applyPlan({ root, plan: planDoc, confirm = false, allowHos
         const readback = await readFile(item.file.abs);
         if (sha(readback) !== item.afterSha) fail('after-sha-mismatch', 'readback does not match the computed afterSha256');
       } catch (error) {
-        if (!targetReplaced) { await safeRm(item.backupAbs); await safeRm(item.journalAbs); }
+        if (!targetReplaced) {
+          if (journalCreated) await safeRm(item.journalAbs);
+          if (backupCreated) await safeRm(item.backupAbs);
+        }
         throw error;
       }
     }

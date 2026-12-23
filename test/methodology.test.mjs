@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, cp, rm, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, cp, rm, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
@@ -45,6 +45,24 @@ test('toy-host file-hash evidence hashes raw bytes and notices whitespace', asyn
     const afterHash = changed.evidence.find((entry) => entry.ref === 'host.json').sha256;
     assert.notEqual(afterHash, beforeHash, 'a byte-level JSON formatting change must move the file hash');
     assert.equal(afterHash, digest(await readFile(hostFile)));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('detectConflicts ignores a leading BOM when counting top-level patch rows', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'mgd-methodology-bom-'));
+  try {
+    await mkdir(path.join(tmp, 'profiles', 'alpha'), { recursive: true });
+    await writeFile(path.join(tmp, 'host.json'), JSON.stringify({ version: 'test-host/1' }));
+    await writeFile(path.join(tmp, 'profiles', 'alpha', 'package.json'), JSON.stringify({ name: 'alpha', dsh: { profile: { bundles: [] } } }));
+    const patch = '\uFEFF- id: dup\n  value: 1\n- id: keep\n  value: 2\n- id: dup\n  value: 3\n';
+    await writeFile(path.join(tmp, 'profiles', 'alpha', 'cordis.patch.yml'), patch);
+    const report = await detectConflicts(tmp, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    const dup = report.conflicts.find((entry) => entry.id === 'patch-duplicate-row');
+    assert.ok(dup, 'the first row after a BOM is still a top-level row');
+    assert.deepEqual(dup.affected.map((entry) => entry.ref), ['dup']);
+    assert.deepEqual(validateReport(report), []);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }

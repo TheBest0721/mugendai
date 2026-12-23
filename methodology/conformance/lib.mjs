@@ -46,8 +46,12 @@ function conflictBase(command, sampledAt, hashSeed) {
 // Top-level patch rows are the only rows a duplicate check may judge. Nested
 // `- id:` lines under a row's config are legitimate and must not be counted.
 function topLevelPatchRows(text) {
+  // A leading byte-order mark is encoding noise, not part of the first row's id.
+  // Without stripping it here the first row after a BOM never matches ^- and a
+  // duplicate of that id is silently missed.
+  const body = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
   const counts = new Map();
-  for (const match of text.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
+  for (const match of body.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
     counts.set(match[1], (counts.get(match[1]) || 0) + 1);
   }
   return counts;
@@ -203,19 +207,32 @@ export async function detectConflicts(root, opts = {}) {
 
 export function validateReport(report) {
   const errors = [];
-  if (!report || typeof report !== 'object') return ['report is not an object'];
+  if (!report || typeof report !== 'object' || Array.isArray(report)) return ['report is not an object'];
   if (report.schema !== 'mugendai.conflict-report/1') errors.push('schema must be mugendai.conflict-report/1');
   if (!Array.isArray(report.conflicts)) errors.push('conflicts must be an array');
   if (!Array.isArray(report.evidence)) errors.push('evidence must be an array');
-  const evidenceIds = new Set((report.evidence || []).map((e) => e.id));
-  for (const [index, conflict] of (report.conflicts || []).entries()) {
+  // Reports can come from outside (a probe another host wrote). The validator
+  // describes a malformed shape as errors; it must not throw a TypeError before
+  // the caller can report what is wrong.
+  const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+  const evidenceList = Array.isArray(report.evidence) ? report.evidence : [];
+  for (const [index, entry] of evidenceList.entries()) {
+    if (!isObject(entry)) errors.push('evidence[' + index + '] must be an object');
+  }
+  const evidenceIds = new Set(evidenceList.filter(isObject).map((e) => e.id));
+  const conflictList = Array.isArray(report.conflicts) ? report.conflicts : [];
+  for (const [index, conflict] of conflictList.entries()) {
     const where = 'conflicts[' + index + ']';
+    if (!isObject(conflict)) { errors.push(where + ' must be an object'); continue; }
     for (const key of ['id', 'domain', 'summary', 'detection', 'owner', 'severity', 'mugendaiCapability', 'advantage', 'notClaimed', 'unknowns', 'reversible', 'decision']) {
       if (!(key in conflict)) errors.push(where + '.' + key + ' is required');
     }
     if (conflict.detection) {
-      for (const key of ['command', 'exit', 'stdoutSha256', 'sampledAt', 'repeatable']) {
-        if (!(key in conflict.detection)) errors.push(where + '.detection.' + key + ' is required');
+      if (!isObject(conflict.detection)) errors.push(where + '.detection must be an object');
+      else {
+        for (const key of ['command', 'exit', 'stdoutSha256', 'sampledAt', 'repeatable']) {
+          if (!(key in conflict.detection)) errors.push(where + '.detection.' + key + ' is required');
+        }
       }
     }
     if (conflict.mugendaiCapability && !evidenceIds.has(conflict.mugendaiCapability.evidenceRef)) errors.push(where + '.mugendaiCapability.evidenceRef is not in evidence');
@@ -225,8 +242,8 @@ export function validateReport(report) {
         errors.push(where + '.affected must be a non-empty array');
       } else {
         for (const [index, item] of conflict.affected.entries()) {
-          if (!item || typeof item.ref !== 'string' || !item.ref) errors.push(where + '.affected[' + index + '].ref is required');
-          if (item && 'detail' in item && typeof item.detail !== 'string') errors.push(where + '.affected[' + index + '].detail must be a string');
+          if (!isObject(item) || typeof item.ref !== 'string' || !item.ref) errors.push(where + '.affected[' + index + '].ref is required');
+          if (isObject(item) && 'detail' in item && typeof item.detail !== 'string') errors.push(where + '.affected[' + index + '].detail must be a string');
         }
       }
     }
@@ -368,8 +385,13 @@ export function verify(planDoc, before, after) {
   }
   for (const reason of check) evidence.push({ kind: 'schema', reason });
 
-  const beforeByRef = new Map(((before && before.evidence) || []).map((entry) => [entry.ref, entry.sha256]));
-  const afterByRef = new Map(((after && after.evidence) || []).map((entry) => [entry.ref, entry.sha256]));
+  // Evidence that is not an array of objects was already reported above as a
+  // schema error; never let it escape verify as a TypeError.
+  const evidencePairs = (doc) => (Array.isArray(doc && doc.evidence) ? doc.evidence : [])
+    .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+    .map((entry) => [entry.ref, entry.sha256]);
+  const beforeByRef = new Map(evidencePairs(before));
+  const afterByRef = new Map(evidencePairs(after));
   const actions = (planDoc && Array.isArray(planDoc.actions)) ? planDoc.actions : [];
   const planned = new Set(actions.filter((action) => action && action.kind !== 'none' && action.target).map((action) => action.target));
 

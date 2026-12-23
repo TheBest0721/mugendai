@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, verify } from '../methodology/conformance/lib.mjs';
+import { plan, verify, validateReport } from '../methodology/conformance/lib.mjs';
 
 // plan/verify work on a conflict report, so the fixtures are reports rather than
 // a host tree: the adapter is what produces a report, and the methodology must
@@ -183,4 +183,23 @@ test('two same-basename overlays get distinct stable plan action ids', () => {
   assert.equal(new Set(ids).size, ids.length, 'plan action ids must be unique: ' + ids.join(", "));
   assert.equal(ids[1], ids[0] + '#2', 'the later collision keeps the natural id and adds an ordinal');
   assert.deepEqual(actions.map((action) => action.kind), ['none', 'none']);
+});
+
+test('malformed reports become schema errors instead of exceptions', () => {
+  const { doc } = patchReport('alpha', sha('a'));
+  const malformed = [
+    ['null conflict', { ...doc, conflicts: [null] }],
+    ['null evidence', { ...doc, evidence: [null] }],
+    ['string evidence', { ...doc, evidence: 'not-an-array' }],
+    ['string conflicts', { ...doc, conflicts: 'not-an-array' }],
+  ];
+  for (const [label, bad] of malformed) {
+    let errors;
+    assert.doesNotThrow(() => { errors = validateReport(bad); }, label + ' must not throw');
+    assert.ok(Array.isArray(errors) && errors.length > 0, label + ' must be described');
+    let result;
+    assert.doesNotThrow(() => { result = verify({ schema: 'mugendai.plan/1', actions: [] }, bad, doc); }, label + ': verify must not throw');
+    assert.equal(result.pass, false, label + ': verify must fail');
+    assert.ok(result.evidence.length > 0);
+  }
 });

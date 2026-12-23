@@ -83,8 +83,12 @@ function conflict(id, domain, summary, owner, severity, capability, advantage, n
 // Only column-0 rows belong to a patch's top-level array; nested lists under a
 // row's config legitimately reuse ids across different parents.
 function topLevelPatchRows(text) {
+  // A leading byte-order mark is encoding noise, not part of the first row's id.
+  // Without stripping it here the first row after a BOM never matches ^- and a
+  // duplicate of that id is silently missed.
+  const body = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
   const counts = new Map();
-  for (const match of text.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
+  for (const match of body.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
     counts.set(match[1], (counts.get(match[1]) || 0) + 1);
   }
   return counts;
@@ -143,13 +147,17 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     const profileDir = path.join(profilesDir, profile);
     const rel = 'profiles/' + profile + '/package.json';
     const pkgPath = path.join(profileDir, 'package.json');
-    let pkgText = null;
-    try { pkgText = await readFile(pkgPath, 'utf8'); } catch { pkgText = null; }
+    // Hash the bytes on disk; decode a copy only for parsing. A utf8 round-trip
+    // would replace invalid bytes and make a file-hash evidence entry disagree
+    // with sha256(file).
+    let pkgRaw = null;
+    try { pkgRaw = await readFile(pkgPath); } catch { pkgRaw = null; }
+    const pkgText = pkgRaw === null ? null : pkgRaw.toString('utf8');
     let pkg = null;
     try { pkg = pkgText === null ? null : JSON.parse(stripBom(pkgText)); } catch { pkg = null; }
     if (!pkg) {
       if (await fileExists(path.join(profileDir, 'package.json'))) {
-        const badEv = evidenceFor('E-' + profile, rel, pkgText ?? 'unreadable', sampledAt, pkgText ? 'file-hash' : 'doc');
+        const badEv = evidenceFor('E-' + profile, rel, pkgRaw ?? 'unreadable', sampledAt, pkgRaw ? 'file-hash' : 'doc');
         evidence.push(badEv);
         conflicts.push(conflict(
           'profile-manifest-unreadable', 'config', 'A profile package.json exists but cannot be parsed',
@@ -164,7 +172,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       }
       continue;
     }
-    const ev = evidenceFor('E-' + profile, rel, pkgText, sampledAt, 'file-hash');
+    const ev = evidenceFor('E-' + profile, rel, pkgRaw, sampledAt, 'file-hash');
     evidence.push(ev);
 
     if (!hostVersion) {
@@ -179,10 +187,11 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     // patch, but a row id declared twice makes the later row win silently, which is
     // worth reporting as the methodology's "patch" class.
     const patchPath = path.join(profileDir, 'cordis.patch.yml');
-    let patchText = null;
-    try { patchText = await readFile(patchPath, 'utf8'); } catch { patchText = null; }
+    let patchRaw = null;
+    try { patchRaw = await readFile(patchPath); } catch { patchRaw = null; }
+    const patchText = patchRaw === null ? null : patchRaw.toString('utf8');
     if (patchText !== null) {
-      const patchEv = evidenceFor('E-patch-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchText, sampledAt, 'file-hash');
+      const patchEv = evidenceFor('E-patch-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchRaw, sampledAt, 'file-hash');
       evidence.push(patchEv);
       const rowCounts = topLevelPatchRows(patchText);
       if (rowCounts.size) profileLayers.set(profile, { label: 'profile/' + profile, rows: rowCounts, evidenceId: patchEv.id });
@@ -316,10 +325,11 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
 
 
   const homePatchPath = path.join(home, 'cordis.patch.yml');
-  let homePatchText = null;
-  try { homePatchText = await readFile(homePatchPath, 'utf8'); } catch { homePatchText = null; }
+  let homePatchRaw = null;
+  try { homePatchRaw = await readFile(homePatchPath); } catch { homePatchRaw = null; }
+  const homePatchText = homePatchRaw === null ? null : homePatchRaw.toString('utf8');
   if (homePatchText !== null) {
-    const homePatchEv = evidenceFor('E-patch-home', 'cordis.patch.yml', homePatchText, sampledAt, 'file-hash');
+    const homePatchEv = evidenceFor('E-patch-home', 'cordis.patch.yml', homePatchRaw, sampledAt, 'file-hash');
     evidence.push(homePatchEv);
     const homeRows = topLevelPatchRows(homePatchText);
     if (homeRows.size) homeLayer = { label: 'home', rows: homeRows, evidenceId: homePatchEv.id };
@@ -342,7 +352,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   // replaces that row silently. The probe can only see overlays the caller names.
   (opts.patches || []).forEach((patch, index) => {
     const label = 'overlay/' + (patch.file ? path.basename(patch.file) : index + 1);
-    const overlayEv = evidenceFor('E-patch-overlay-' + index, label, patch.text, sampledAt, 'file-hash');
+    const overlayEv = evidenceFor('E-patch-overlay-' + index, label, patch.raw ?? patch.text, sampledAt, 'file-hash');
     evidence.push(overlayEv);
     const rows = topLevelPatchRows(patch.text);
     const dupes = [...rows.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();

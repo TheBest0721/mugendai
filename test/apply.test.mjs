@@ -281,6 +281,49 @@ test('rollback refuses to overwrite a target changed after apply', async (t) => 
   assert.ok((await readFile(patchFile)).equals(edited));
 });
 
+test('a BOM-prefixed patch is detected, planned and deduped with the BOM preserved', async (t) => {
+  // The BOM sits directly on the first duplicate row: it must not hide that row.
+  const bomPatch = ['- id: dup', '  value: old', '- id: keep', '  value: 1', '- id: dup', '  value: last', ''].join('\n');
+  const bomAfter = ['- id: keep', '  value: 1', '- id: dup', '  value: last', ''].join('\n');
+  const root = await makeFixture(t, { patch: '\uFEFF' + bomPatch });
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 1, 'a BOM must not hide the duplicate from detection');
+  assert.equal(planned.actions[0].kind, 'config-only');
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(result.ok, true);
+  assert.equal((await readFile(patchFile)).toString('utf8'), '\uFEFF' + bomAfter);
+  const rolled = await rollbackApply({ root, journalId: result.applied[0].journalId, confirm: true });
+  assert.equal(rolled.ok, true);
+  assert.ok((await readFile(patchFile)).equals(before), 'rollback must restore the BOM and every byte');
+});
+
+test('concurrent applies: one wins, and the loser never removes the winner\'s backup or journal', async (t) => {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const root = await makeFixture(t);
+    const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+    const before = await readFile(patchFile);
+    const { planned } = await plannedFor(root);
+    const action = planned.actions[0];
+    const settled = await Promise.allSettled([
+      applyPlan({ root, plan: planned, confirm: true }),
+      applyPlan({ root, plan: planned, confirm: true }),
+    ]);
+    const winners = settled.filter((entry) => entry.status === 'fulfilled');
+    assert.equal(winners.length, 1, 'exactly one concurrent apply may report success');
+    const loser = settled.find((entry) => entry.status === 'rejected');
+    assert.ok(loser.reason instanceof ApplyError, 'the loser must fail with an ApplyError, not a raw fs error');
+    assert.equal((await readFile(patchFile)).toString('utf8'), PATCH_AFTER);
+    assert.ok((await readFile(path.join(root, action.backupRef))).equals(before), 'the winner\'s exact backup must survive the loser');
+    const journalFile = path.join(root, '.mugendai', 'journal', action.journalId + '.json');
+    const journal = JSON.parse(await readFile(journalFile, 'utf8'));
+    assert.equal(journal.state, 'verified');
+    const rolled = await rollbackApply({ root, journalId: action.journalId, confirm: true });
+    assert.equal(rolled.ok, true, 'the surviving journal and backup must still roll back');
+    assert.ok((await readFile(patchFile)).equals(before));
+  }
+});
 test('CLI: plan -> dry-run -> confirm -> execute journal rollbackCmd', async (t) => {
   const root = await makeFixture(t);
   const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');

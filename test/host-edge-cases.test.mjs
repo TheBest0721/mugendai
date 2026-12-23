@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, stat, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -176,6 +177,30 @@ test('a duplicate row inside a --patch overlay is reported against the overlay',
   }
 });
 
+test('a --patch overlay that is not valid UTF-8 still hashes its raw bytes', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    const overlay = path.join(home, 'raw.yml');
+    const raw = Buffer.concat([
+      Buffer.from('- id: twice\n  note: '),
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from('\n- id: twice\n'),
+    ]);
+    await writeFile(overlay, raw);
+    const report = await runProbe(home, ['--patch', overlay]);
+    const ev = report.evidence.find((entry) => entry.ref === 'overlay/raw.yml');
+    assert.ok(ev, 'overlay evidence must exist');
+    assert.equal(ev.kind, 'file-hash');
+    assert.equal(ev.sha256, createHash('sha256').update(raw).digest('hex'), 'overlay file-hash must equal sha256 of the file bytes');
+    assert.ok(report.conflicts.some((c) => c.id === 'patch-duplicate-row'));
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
 test('an installed bundle with a missing patch file is reported', async () => {
   const home = await scratch();
   try {

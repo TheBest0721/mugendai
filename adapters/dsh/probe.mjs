@@ -15,9 +15,10 @@ for (let index = 0; index < args.length; index++) {
   if (args[index] !== '--patch') continue;
   const file = args[index + 1];
   if (!file) { console.error('mugendai: --patch needs a file'); process.exit(64); }
-  let text;
-  try { text = readFileSync(file, 'utf8'); } catch { console.error('mugendai: cannot read --patch file: ' + file); process.exit(64); }
-  patches.push({ file, text });
+  let raw;
+  try { raw = readFileSync(file); } catch { console.error('mugendai: cannot read --patch file: ' + file); process.exit(64); }
+  // Keep the raw bytes for file-hash evidence; text is only for row counting.
+  patches.push({ file, text: raw.toString('utf8'), raw });
 }
 
 const version = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;

@@ -49,6 +49,31 @@ test('profile evidence hashes the file bytes, not a re-serialised object', async
   }
 });
 
+test('patch evidence hashes raw bytes even when the file is not valid UTF-8', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'mgd-evidence-raw-'));
+  try {
+    const dir = path.join(home, 'profiles', 'alpha');
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } } }));
+    const raw = Buffer.concat([
+      Buffer.from('- id: shadow\n  note: '),
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from('\n- id: shadow\n  note: second\n'),
+    ]);
+    await writeFile(path.join(dir, 'cordis.patch.yml'), raw);
+
+    const { detectDshConflicts } = await import(pathToFileURL(ADAPTER).href);
+    const report = await detectDshConflicts(home, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    const ev = report.evidence.find((e) => e.ref === 'profiles/alpha/cordis.patch.yml');
+    assert.ok(ev, 'patch evidence must exist');
+    assert.equal(ev.kind, 'file-hash');
+    assert.equal(ev.sha256, sha256(raw), 'file-hash must equal sha256 of the bytes on disk, not a UTF-8 re-encoding');
+    assert.ok(report.conflicts.some((c) => c.id === 'patch-duplicate-row'), 'decoding must not stop row detection');
+    assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
 test('dsh adapter detects read-only conflicts', { skip: !hasAdapter }, async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'mgd-dsh-adapter-'));
   try {

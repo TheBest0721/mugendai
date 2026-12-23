@@ -93,7 +93,17 @@ test('patch-duplicate-row fires only when one layer declares a row twice', async
   });
 });
 
+test('patch-duplicate-row still fires when the patch starts with a BOM', async () => {
+  await withHome(async (home) => {
+    const dir = await makeProfile(home, 'alpha', { dependencies: {}, dsh: { profile: { bundles: [] } } });
+    // Windows editors add a BOM. It is encoding noise, not part of the first row's id.
+    await writeFile(path.join(dir, 'cordis.patch.yml'), '\uFEFF- id: shadow\n  config: {}\n- id: other\n  config: {}\n- id: shadow\n  config: {}\n');
+    assertIsolated(await probe(home), 'patch-duplicate-row', 'shadow');
+  });
+});
+
 test('patch-row-replaced fires only when a later layer redeclares a row', async () => {
+
   await withHome(async (home) => {
     const dir = await makeProfile(home, 'alpha', { dependencies: {}, dsh: { profile: { bundles: [] } } });
     await writeFile(path.join(dir, 'cordis.patch.yml'), '- id: shared\n  config: { a: 1 }\n');
