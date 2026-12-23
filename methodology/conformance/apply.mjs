@@ -11,6 +11,7 @@ import { detectConflicts, validateReport, verify, plan, journalIdFor, rollbackCo
 export const APPLY_SCHEMA = 'mugendai.apply/1';
 export const JOURNAL_SCHEMA = 'mugendai.apply-journal/1';
 export const JOURNAL_LIST_SCHEMA = 'mugendai.apply-journal-list/1';
+export const ARCHIVE_SCHEMA = 'mugendai.apply-archive/1';
 export const JOURNAL_DIR = '.mugendai/journal';
 
 const PLAN_SCHEMA = 'mugendai.plan/1';
@@ -196,6 +197,22 @@ function dedupePatch(text) {
   return after;
 }
 
+// Durability hints. A rename or write is only ordered against a power loss when
+// the file data and the directory entry are fsynced. Directory fsync does not
+// exist on Windows (open on a directory fails); that is caught, so these are
+// best-effort where the platform allows and never turn into a failure.
+async function syncFile(file) {
+  let handle = null;
+  try { handle = await open(file, 'r+'); await handle.sync(); } catch { /* best effort */ }
+  finally { if (handle) { try { await handle.close(); } catch {} } }
+}
+
+async function syncDir(dir) {
+  let handle = null;
+  try { handle = await open(dir, 'r'); await handle.sync(); } catch { /* no directory fsync here */ }
+  finally { if (handle) { try { await handle.close(); } catch {} } }
+}
+
 async function atomicWrite(abs, bytes, mode) {
   const dir = path.dirname(abs);
   const tmp = path.join(dir, '.' + path.basename(abs) + '.mugendai-tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex'));
@@ -207,6 +224,7 @@ async function atomicWrite(abs, bytes, mode) {
     await handle.close();
     handle = null;
     await rename(tmp, abs);
+    await syncDir(dir);
   } catch (error) {
     if (handle) { try { await handle.close(); } catch {} }
     await safeRm(tmp);
@@ -216,13 +234,17 @@ async function atomicWrite(abs, bytes, mode) {
 
 async function writeJsonExclusive(file, value) {
   await writeFile(file, JSON.stringify(value, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
+  await syncFile(file);
+  await syncDir(path.dirname(file));
 }
 
 async function writeJsonAtomic(file, value) {
   const tmp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
   try {
     await writeFile(tmp, JSON.stringify(value, null, 2) + '\n', 'utf8');
+    await syncFile(tmp);
     await rename(tmp, file);
+    await syncDir(path.dirname(file));
   } catch (error) {
     await safeRm(tmp);
     throw error;
@@ -320,7 +342,7 @@ export async function applyPlan({ root, plan: planDoc, confirm = false, allowHos
       try {
         const current = await readFile(item.file.abs);
         if (sha(current) !== item.action.beforeSha256) fail('stale-before', 'target changed before write: ' + item.action.target);
-        try { await writeFile(item.backupAbs, current, { flag: 'wx' }); backupCreated = true; }
+        try { await writeFile(item.backupAbs, current, { flag: 'wx' }); backupCreated = true; await syncFile(item.backupAbs); await syncDir(path.dirname(item.backupAbs)); }
         catch (error) { if (error && error.code === 'EEXIST') fail('backup-exists', 'backup already exists: ' + item.action.backupRef); throw error; }
         const backup = await readFile(item.backupAbs);
         if (sha(backup) !== item.action.beforeSha256) fail('backup-verify-failed', 'backup readback does not match beforeSha256');
@@ -449,9 +471,56 @@ export async function rollbackApply({ root, journalId, confirm = false, now = ne
   return { schema: APPLY_SCHEMA, ...result, dryRun: false };
 }
 
+// A rolled-back journal and its backup stay as the audit trail and keep blocking the
+// same plan (PORTING 2.4). Archiving is the one explicit way to retire them: only a
+// journal whose state is 'rolled-back' AND whose target still equals the before bytes
+// may be moved under .mugendai/archive/; then the same plan can apply again.
+export async function archiveJournal({ root, journalId, confirm = false, now = new Date().toISOString() } = {}) {
+  if (!root) fail('root-required', 'archive needs an explicit host root');
+  if (!JOURNAL_ID.test(journalId || '')) fail('journal-id-invalid', 'journal id must be 16 lowercase hex characters');
+  const rootReal = await realpath(path.resolve(root)).catch(() => { fail('root-missing', 'host root does not exist'); });
+  const journalDir = await ensureJournalDir(rootReal, false);
+  const journalAbs = path.join(journalDir, journalId + '.json');
+  const journalStat = await lstatMaybe(journalAbs);
+  if (!journalStat || !journalStat.isFile() || journalStat.isSymbolicLink()) fail('journal-missing', 'journal not found: ' + journalId);
+  let journal;
+  try { journal = JSON.parse(await readFile(journalAbs, 'utf8')); } catch { fail('journal-unreadable', 'journal is not valid JSON: ' + journalId); }
+  if (journal.schema !== JOURNAL_SCHEMA || journal.journalId !== journalId) fail('journal-invalid', 'journal identity does not match ' + journalId);
+  targetScope(journal.target);
+  if (journal.backupRef !== journal.target + '.mugendai.bak') fail('journal-invalid', 'journal backupRef is unexpected');
+  if (journal.state !== 'rolled-back') fail('journal-not-rolled-back', 'only a rolled-back journal can be archived; state is ' + JSON.stringify(journal.state === undefined ? null : journal.state));
+  const file = await existingSafeFile(rootReal, journal.target);
+  const current = await readFile(file.abs);
+  if (sha(current) !== journal.beforeSha256) fail('archive-stale', 'the target does not match the rolled-back bytes any more: ' + journal.target);
+  const backupAbs = path.join(rootReal, ...journal.backupRef.split('/'));
+  const backupStat = await lstatMaybe(backupAbs);
+  if (backupStat && (!backupStat.isFile() || backupStat.isSymbolicLink())) fail('backup-not-file', 'backup is not a regular file: ' + journal.backupRef);
+  if (backupStat && sha(await readFile(backupAbs)) !== journal.beforeSha256) fail('backup-sha-mismatch', 'backup bytes do not match the journal beforeSha256: ' + journal.backupRef);
+  const stamp = now.replace(/[^0-9A-Za-z-]/g, '-');
+  const archiveDir = path.join(rootReal, '.mugendai', 'archive');
+  const journalArchive = path.join(archiveDir, journalId + '-' + stamp + '.json');
+  const backupArchive = path.join(archiveDir, journalId + '-' + stamp + '.bak');
+  const rel = (abs) => path.relative(rootReal, abs).split(path.sep).join('/');
+  const destinations = { journal: rel(journalArchive), backup: backupStat ? rel(backupArchive) : null };
+  if (!confirm) return { schema: ARCHIVE_SCHEMA, ok: true, dryRun: true, journalId, wouldArchive: destinations };
+  const dirStat = await lstatMaybe(archiveDir);
+  if (dirStat) {
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) fail('archive-dir-invalid', '.mugendai/archive must be a real directory');
+  } else {
+    await mkdir(archiveDir, { recursive: true });
+  }
+  if (await lstatMaybe(journalArchive)) fail('archive-exists', 'archive file already exists: ' + destinations.journal);
+  if (backupStat && await lstatMaybe(backupArchive)) fail('archive-exists', 'archive file already exists: ' + destinations.backup);
+  if (backupStat) await rename(backupAbs, backupArchive);
+  await rename(journalAbs, journalArchive);
+  await syncDir(archiveDir);
+  await syncDir(journalDir);
+  await syncDir(path.dirname(backupAbs));
+  return { schema: ARCHIVE_SCHEMA, ok: true, dryRun: false, journalId, archived: destinations };
+}
 function parseArgs(argv) {
   const out = { command: 'apply', flags: new Set(), values: new Map() };
-  if (argv[0] === 'rollback' || argv[0] === 'journals') { out.command = argv[0]; argv = argv.slice(1); }
+  if (argv[0] === 'rollback' || argv[0] === 'journals' || argv[0] === 'archive') { out.command = argv[0]; argv = argv.slice(1); }
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (token === '--confirm' || token === '--allow-host-scope') { out.flags.add(token); continue; }
@@ -473,6 +542,13 @@ async function main() {
   if (args.command === 'journals') {
     // Read-only status: no --confirm, no writes, prints mugendai.apply-journal-list/1.
     console.log(JSON.stringify(await listJournals({ root }), null, 2));
+    return;
+  }
+  if (args.command === 'archive') {
+    const journalId = args.values.get('--journal-id');
+    if (!journalId) fail('usage', 'archive needs --journal-id <16 hex>');
+    const result = await archiveJournal({ root, journalId, confirm: args.flags.has('--confirm') });
+    console.log(JSON.stringify(result, null, 2));
     return;
   }
   if (args.command === 'rollback') {

@@ -161,6 +161,15 @@ test('verify fails when the planned target is gone after the change', () => {
   assert.ok(result.evidence.some((e) => e.kind === 'comparison' && e.ref === 'profiles/alpha/cordis.patch.yml' && /missing|gone|disappear/i.test(e.reason || '')));
 });
 
+test('verify fails when the after report still lists the patch-duplicate-row the plan addressed', () => {
+  const { target, doc: before } = patchReport('alpha', sha('a'));
+  before.conflicts[0].target = target;
+  const afterDoc = patchReport('alpha', sha('b')).doc;
+  afterDoc.conflicts[0].target = target;
+  const result = verify(plan(before), before, afterDoc);
+  assert.equal(result.pass, false, 'changed bytes with the conflict still present is not a verified fix');
+  assert.ok(result.evidence.some((entry) => entry.kind === 'conflict' && entry.ref === target));
+});
 test('an invocation overlay duplicate is not planned against a fake host path', () => {
   const ev = evidenceFor('overlay/ov.yml', sha('e'));
   const doc = report([conflict('patch-duplicate-row', 'overlay/ov.yml', ev.id)], [ev]);

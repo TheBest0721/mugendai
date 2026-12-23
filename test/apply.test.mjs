@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { detectConflicts, plan } from '../methodology/conformance/lib.mjs';
-import { applyPlan, rollbackApply, listJournals, ApplyError } from '../methodology/conformance/apply.mjs';
+import { applyPlan, rollbackApply, listJournals, archiveJournal, ApplyError } from '../methodology/conformance/apply.mjs';
 
 const execFileAsync = promisify(execFile);
 const execAsync = promisify(exec);
@@ -413,6 +413,88 @@ test('a quoted id repeated with its full value is still deduped', async (t) => {
   assert.equal(await readFile(patchFile, 'utf8'), after);
 });
 
+test('a changed file whose duplicate conflict is still reported fails verification and rolls back', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { report, planned } = await plannedFor(root);
+  const tampered = JSON.parse(JSON.stringify(report));
+  for (const entry of tampered.evidence) if (entry.ref === 'profiles/alpha/cordis.patch.yml') entry.sha256 = 'f'.repeat(64);
+  let calls = 0;
+  const detect = async () => { calls += 1; return calls === 1 ? report : tampered; };
+  await assert.rejects(
+    () => applyPlan({ root, plan: planned, confirm: true, detect }),
+    (error) => error instanceof ApplyError && error.code === 'verify-failed',
+  );
+  assert.ok((await readFile(patchFile)).equals(before), 'a residual conflict must roll the change back');
+});
+test('archive retires a rolled-back journal and backup, after which the same plan applies again', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { planned } = await plannedFor(root);
+  const action = planned.actions[0];
+  const journalFile = path.join(root, '.mugendai', 'journal', action.journalId + '.json');
+  const first = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(first.ok, true);
+  await rollbackApply({ root, journalId: action.journalId, confirm: true });
+  await assert.rejects(() => applyPlan({ root, plan: planned, confirm: true }), isCode('backup-exists'), 'the audit trail still blocks the same plan');
+
+  const dry = await archiveJournal({ root, journalId: action.journalId, now: '2026-12-24T00:00:00.000Z' });
+  assert.equal(dry.dryRun, true);
+  assert.ok(existsSync(journalFile), 'a dry-run archive must not move anything');
+  assert.ok(existsSync(path.join(root, action.backupRef)));
+
+  const archived = await archiveJournal({ root, journalId: action.journalId, confirm: true, now: '2026-12-24T00:00:00.000Z' });
+  assert.equal(archived.ok, true);
+  assert.equal(archived.dryRun, false);
+  assert.equal(archived.schema, 'mugendai.apply-archive/1');
+  assert.ok(existsSync(path.join(root, archived.archived.journal)), 'archived journal is kept');
+  assert.ok(existsSync(path.join(root, archived.archived.backup)), 'archived backup is kept');
+  assert.equal(existsSync(journalFile), false);
+  assert.equal(existsSync(path.join(root, action.backupRef)), false);
+  const listed = await listJournals({ root });
+  assert.equal(listed.journals.length, 0, 'the archived journal is no longer an active journal');
+
+  const second = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(second.ok, true, 'after archiving the same plan must apply again');
+  assert.equal(second.applied.length, 1);
+  assert.equal(await readFile(patchFile, 'utf8'), PATCH_AFTER);
+  assert.ok(existsSync(journalFile), 'a fresh journal now exists at the same id');
+  const rolledAgain = await rollbackApply({ root, journalId: action.journalId, confirm: true });
+  assert.equal(rolledAgain.ok, true);
+  assert.ok((await readFile(patchFile)).equals(before));
+});
+
+test('archive refuses a verified journal and a target that moved after rollback', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const { planned } = await plannedFor(root);
+  const action = planned.actions[0];
+  const applied = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(applied.ok, true);
+  await assert.rejects(() => archiveJournal({ root, journalId: action.journalId, confirm: true }), isCode('journal-not-rolled-back'), 'a verified journal is not an audit trail to archive');
+  await rollbackApply({ root, journalId: action.journalId, confirm: true });
+  await writeFile(patchFile, PATCH + '# edited after rollback\n');
+  await assert.rejects(() => archiveJournal({ root, journalId: action.journalId, confirm: true }), isCode('archive-stale'), 'a target that no longer matches the rolled-back bytes must not be archived');
+  const journalFile = path.join(root, '.mugendai', 'journal', action.journalId + '.json');
+  assert.ok(existsSync(journalFile), 'a refused archive moves nothing');
+  assert.ok(existsSync(path.join(root, action.backupRef)));
+});
+
+test('CLI: archive --confirm retires the rolled-back journal', async (t) => {
+  const root = await makeFixture(t);
+  const { planned } = await plannedFor(root);
+  const action = planned.actions[0];
+  await applyPlan({ root, plan: planned, confirm: true });
+  await rollbackApply({ root, journalId: action.journalId, confirm: true });
+  const dry = JSON.parse((await execFileAsync(process.execPath, [APPLY_CLI, 'archive', '--root', root, '--journal-id', action.journalId], { windowsHide: true })).stdout);
+  assert.equal(dry.dryRun, true);
+  const archived = JSON.parse((await execFileAsync(process.execPath, [APPLY_CLI, 'archive', '--root', root, '--journal-id', action.journalId, '--confirm'], { windowsHide: true })).stdout);
+  assert.equal(archived.schema, 'mugendai.apply-archive/1');
+  assert.equal(archived.dryRun, false);
+  assert.equal(existsSync(path.join(root, '.mugendai', 'journal', action.journalId + '.json')), false);
+});
 test('journals lists state read-only: verified, interrupted prepared, rolled-back and invalid', async (t) => {
   const root = await makeFixture(t);
   const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');

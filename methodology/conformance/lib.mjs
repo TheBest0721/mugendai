@@ -478,6 +478,15 @@ export function verify(planDoc, before, after) {
     evidence.push({ kind: 'comparison', ref, reason: 'disappeared outside the plan' });
   }
 
+  // A changed file is not the same thing as a resolved conflict. If the after
+  // report still lists a patch-duplicate-row for a planned target, the hash moved
+  // but the condition the plan addresses is still there: fail rather than pass.
+  const afterConflicts = (after && Array.isArray(after.conflicts)) ? after.conflicts : [];
+  for (const target of planned) {
+    const residual = afterConflicts.some((conflict) => conflict && conflict.id === 'patch-duplicate-row' && conflict.target === target);
+    if (residual) evidence.push({ kind: 'conflict', ref: target, reason: 'the patch-duplicate-row conflict is still present after the change' });
+  }
+
   const failed = evidence.length > 0;
   return { schema: VERIFY_SCHEMA, pass: !failed, comparisons, evidence };
 }
