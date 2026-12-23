@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F99,Q63,T36 -->
+<!-- deep-ptc:project-cards v1 next=R5,F100,Q64,T37 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=23 updated=2026-12-23T04:42:46.250Z -->
+<!-- card id=features kind=features rev=24 updated=2026-12-23T16:24:00.127Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -37,10 +37,11 @@
 - **F96** 0.7.4 已发布（2026-12-23）：tag be0a342，GitHub Release 493177799，asset 39,550 B / sha256 4af7c730…d43e；5 项低危 L1/L2/L3/L4/L8 关闭，118 测试在 Node 22/24 全绿；CI run 51111211742 四 job 绿；隔离安装与 verify-artifact 通过；README、L4-PROTOCOL、新机手册同步到 0.7.4。
 - **F97** 0.8.0 已发布（2026-12-23）：tag v0.8.0→c1f49c5，GitHub Release 493226748，asset 47,806 B / sha256 edc9bd0e…6dbbb；L5/L6/L7 关闭（钩子 fail-closed、本地+push 侧 tag 守卫、verify-artifact 读不了退出 70）；apply 白名单试点（备份/journal/原子写/verify 失败自动回滚/可执行 rollback）；136 tests / 135 pass / 1 skip 在 Node 22/24 全绿；CI run 51119048705 四 job 绿；隔离安装与公开下载 verify-artifact 通过。
 - **F98** 0.8.1 加固（2026-12-23）：对 v0.8.0 的对抗性复核修 5 条真实缺陷并带 8 条回归（136→144）。apply 并发只清理自己创建的 backup/journal、EEXIST→ApplyError backup-exists/journal-exists；BOM 不再遮住 patch 首行（内核+adapter+apply 端到端）；file-hash 按原始字节（含 --patch overlay）；validateManifest/validateReport/verify 对畸形输入返回错误不抛异常。双 Node 143 pass/1 skip；CI run 51248929114 四 job 绿；tag v0.8.1→e59963b，Release 494021145，asset 49,085 B sha256 611b9a39…72d5f8，下载回读 verify-artifact exit 0。
+- **F99** 0.8.2 加固（2026-12-24）：第二轮对抗复核修 2 缺陷并补只读 journals。引号 id 带空格被截断→误删（共享 patchRowId：plain/单/双引号，读不出不计数）；名为 home 的 profile 被 plan 指向顶层 patch→冲突带 target、blastRadius 由 target 推、profile patch 证据 id 改 E-patch-profile-*；新 apply.mjs journals --root 只读列出 state/needsAttention/rollbackCmd（mugendai.apply-journal-list/1）。双 Node 152 tests/151 pass/1 skip；CI 51380462010 四 job 绿；tag v0.8.2→c69e06a，Release 494878921，asset 51,259 B sha256 75a91f16…1bf9d3，下载回读 verify-artifact exit 0。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=18 updated=2026-12-23T04:42:51.755Z -->
+<!-- card id=requirements kind=requirements rev=19 updated=2026-12-23T16:24:00.227Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -54,6 +55,7 @@
 - **Q60** [done] v0.7.4 已发布（2026-12-23）：tag `v0.7.4` → `be0a342`，GitHub Release 493177799，asset sha256 `4af7c730…d43e`；CI run 51111211742 四 job 绿；本地双 Node 118/118；公开下载复算与 verify-artifact 通过；12-23 非管理员新机 v0.7.3 已记 L3（非 L4）。仍开放：L4 外部用户（Q53）、L5/L6/L7/L9、apply。
 - **Q61** v0.8.0 之后的下一阶段：用公开 v0.8.0 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。Q60 当时开放的 L5/L6/L7/apply 已在 v0.8.0 关闭/实现。
 - **Q62** v0.8.1 之后的下一阶段：用公开 v0.8.1 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。v0.8.1 已加固 apply 并发（只清理自有 backup/journal）与 BOM/字节哈希/校验器健壮性。
+- **Q63** v0.8.2 之后的下一阶段：用公开 v0.8.2 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。可选后续：目录 fsync 的崩溃持久性、回滚后安全再 apply（本轮只加只读 journals 列表与文档）。
 
 
 ## Mugendai 项目约定
@@ -66,7 +68,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=35 updated=2026-12-23T04:43:15.604Z -->
+<!-- card id=tasks kind=tasks rev=36 updated=2026-12-23T16:24:00.329Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -103,3 +105,4 @@
 - **T33** [done] 继续追加一轮夜间任务，继续推进 Mugendai，并把这一轮做得尽可能充分（不是只完成一个小收尾就提前结束）。 — Mugendai v0.8.0 已发布：关闭 L5/L6/L7，实现有边界的 apply 试点，双 Node 136 tests/135 pass/1 skip，CI 四 job 绿；夜班报告已落盘。 (12/23)
 - **T34** [done] 按夜间任务形式继续推进 Mugendai：对 v0.8.0 做对抗性复核、先红后修、带回归并走补丁发布线（0.8.1）。 — v0.8.1 已发布：5 条真实缺陷修复（apply 并发 backup 被败方删除、BOM 遮住 patch 首行、file-hash 非磁盘字节、validateManifest 与 validateReport/verify 畸形输入抛异常），8 条新回归 136→144，双 Node 143 pass/1 skip，CI run 51248929114 四 job 绿，tag v0.8.1→e59963b，Release 494021145 / asset 49,085 B sha256 611b9a39…72d5f8，下载回读通过；夜班报告 _analysis/NIGHT-20261223-3.md。
 - **T35** [done] 自主推进 Mugendai v0.8.0 之后的主线：对 v0.8.0（含新增 apply 写路径）做独立视角的对抗性复 (12/23)
+- **T36** [done] 再开一轮夜间任务（v2）：对 v0.8.1 之后的 apply 生命周期做对抗复核，修真实缺陷并走 0.8.2 补丁发布线。 — v0.8.2 已发布：修 2 缺陷（引号 id 截断导致 apply 误删不同 id 行；名为 home 的 profile 被 plan 指向顶层 patch），补只读 journals 列表；8 条新回归 144→152，双 Node 151 pass/1 skip，CI 51380462010 四 job 绿，tag v0.8.2→c69e06a，Release 494878921 / asset 51,259 B sha256 75a91f16…1bf9d3，下载回读通过；夜班报告 _analysis/NIGHT-20261224.md。
