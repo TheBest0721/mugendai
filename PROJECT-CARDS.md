@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F99,Q63,T35 -->
+<!-- deep-ptc:project-cards v1 next=R5,F99,Q63,T36 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -66,7 +66,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=34 updated=2026-12-23T04:42:51.905Z -->
+<!-- card id=tasks kind=tasks rev=35 updated=2026-12-23T04:43:15.604Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -102,3 +102,4 @@
 - **T32** [done] 按最新夜间任务形态（deep sleep）自主推进 Mugendai 主线：先对齐外部进度（GitHub main、Re (12/23)
 - **T33** [done] 继续追加一轮夜间任务，继续推进 Mugendai，并把这一轮做得尽可能充分（不是只完成一个小收尾就提前结束）。 — Mugendai v0.8.0 已发布：关闭 L5/L6/L7，实现有边界的 apply 试点，双 Node 136 tests/135 pass/1 skip，CI 四 job 绿；夜班报告已落盘。 (12/23)
 - **T34** [done] 按夜间任务形式继续推进 Mugendai：对 v0.8.0 做对抗性复核、先红后修、带回归并走补丁发布线（0.8.1）。 — v0.8.1 已发布：5 条真实缺陷修复（apply 并发 backup 被败方删除、BOM 遮住 patch 首行、file-hash 非磁盘字节、validateManifest 与 validateReport/verify 畸形输入抛异常），8 条新回归 136→144，双 Node 143 pass/1 skip，CI run 51248929114 四 job 绿，tag v0.8.1→e59963b，Release 494021145 / asset 49,085 B sha256 611b9a39…72d5f8，下载回读通过；夜班报告 _analysis/NIGHT-20261223-3.md。
+- **T35** [done] 自主推进 Mugendai v0.8.0 之后的主线：对 v0.8.0（含新增 apply 写路径）做独立视角的对抗性复 (12/23)
