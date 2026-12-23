@@ -1,6 +1,6 @@
 # Evidence levels
 
-Status: trial | License: MIT (machine-readable spec; see LICENSES.md)
+Status: trial | License: MITNC-1.0 (machine-readable spec; see LICENSES.md)
 
 | Level | Definition | Proves | Does not prove | Cost |
 | --- | --- | --- | --- | --- |

@@ -26,7 +26,7 @@
     "methodology/fixtures/toy-host/profiles/alpha/package.json": "a5b02b02542af3c60faa0d414724eb432ca71cd7568eef32f0438bdf13ef939f",
     "methodology/fixtures/toy-host/profiles/beta/package.json": "506eaba124d0d1d1c2362ecbd9019e32e339a209e693ccc4348ce8dbd901e717",
     "methodology/spec/conflict-report.schema.json": "64f82ef02638867206f8dd1398e50f87ec57cb692da0a3bd824a0d7926fccce4",
-    "methodology/spec/evidence-levels.md": "a8a496847870d1edf065f6aef282fcd9580940a304d4bce4cf460dad970dbef5",
+    "methodology/spec/evidence-levels.md": "5d0588f2097fe9903c7d32ee582ffb6ec2200295a00e4c266862f57df1774a95",
     "scripts/git-guards.mjs": "9000fe714a595c664040aa32ef45fcc315093ceb280a54a7f6ff0354730743e3",
     "scripts/run-tests.mjs": "16f622c55dc30bb9307098b7e41c3f37da41dc260b89f28ef37a06b3e2fae429",
     "scripts/version-check.mjs": "5e3b746091e4aca2f9938c741954b82a728652b24f1743c6e1890dc9f3e63297"

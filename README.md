@@ -69,7 +69,7 @@ mugendai l4 --json     # 四步自检，脱敏，可直接贴回 issue
 
 ## License
 
-Code: MIT. Methodology docs: CC BY 4.0. Schemas and fixtures: MIT. See LICENSES.md for the path mapping and THIRD_PARTY_NOTICES.md for third-party code (none currently).
+Code and schemas/fixtures: MITNC-1.0 (the "MIT + NO CLAUDE License" — MIT-style terms for everyone except Anthropic, PBC; source-available, not an OSI-approved open-source license). Methodology docs: CC BY 4.0. See [LICENSES.md](LICENSES.md) for the path mapping and THIRD_PARTY_NOTICES.md for third-party code (none currently).
 
 ## Methodology
 
