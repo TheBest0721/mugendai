@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F101,Q65,T42 -->
+<!-- deep-ptc:project-cards v1 next=R5,F102,Q66,T42 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=25 updated=2026-12-23T16:48:18.222Z -->
+<!-- card id=features kind=features rev=26 updated=2026-12-23T18:00:53.648Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -39,10 +39,11 @@
 - **F98** 0.8.1 加固（2026-12-23）：对 v0.8.0 的对抗性复核修 5 条真实缺陷并带 8 条回归（136→144）。apply 并发只清理自己创建的 backup/journal、EEXIST→ApplyError backup-exists/journal-exists；BOM 不再遮住 patch 首行（内核+adapter+apply 端到端）；file-hash 按原始字节（含 --patch overlay）；validateManifest/validateReport/verify 对畸形输入返回错误不抛异常。双 Node 143 pass/1 skip；CI run 51248929114 四 job 绿；tag v0.8.1→e59963b，Release 494021145，asset 49,085 B sha256 611b9a39…72d5f8，下载回读 verify-artifact exit 0。
 - **F99** 0.8.2 加固（2026-12-24）：第二轮对抗复核修 2 缺陷并补只读 journals。引号 id 带空格被截断→误删（共享 patchRowId：plain/单/双引号，读不出不计数）；名为 home 的 profile 被 plan 指向顶层 patch→冲突带 target、blastRadius 由 target 推、profile patch 证据 id 改 E-patch-profile-*；新 apply.mjs journals --root 只读列出 state/needsAttention/rollbackCmd（mugendai.apply-journal-list/1）。双 Node 152 tests/151 pass/1 skip；CI 51380462010 四 job 绿；tag v0.8.2→c69e06a，Release 494878921，asset 51,259 B sha256 75a91f16…1bf9d3，下载回读 verify-artifact exit 0。
 - **F100** 0.8.3 加固（2026-12-24）：第三轮对抗复核。verify 现在要求 after 报告不再列被处理 target 的 patch-duplicate-row（kind: conflict 证据）；写入路径 fsync（backup/journal/atomic rename/journal 状态/archive；Windows 目录 fsync 跳过）；新 apply.mjs archive --journal-id --confirm 仅退役 state=rolled-back 且 target==beforeSha 的 journal+backup 到 .mugendai/archive/，之后同一 plan 可再 apply；文档化孤儿 .mugendai.bak。双 Node 157 tests/156 pass/1 skip；CI 51385684674 四 job 绿；tag v0.8.3→ec8ab86，Release 494911499，asset 52,927 B sha256 076e511f…6fa3a，下载回读 verify-artifact exit 0。
+- **F101** 0.8.4 发布（2026-12-24）：MITNC-1.0（MIT+NO CLAUDE，source-available）首次进入正式发布物；代码与 schema/fixtures 为 MITNC-1.0，package license=LicenseRef-MITNC-1.0，methodology 文档仍 CC BY 4.0。三 pack 一致 54,832 B/33 entries，sha256 7e096fdb…c9b69；verify-artifact、隔离安装四步 PASS；双 Node 157 tests/156 pass/1 skip；CI 51400703147 四 job 绿；tag v0.8.4→37fd4e2；Release 495004881，公开下载回读通过。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=20 updated=2026-12-23T16:48:18.349Z -->
+<!-- card id=requirements kind=requirements rev=21 updated=2026-12-23T18:00:53.820Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -58,6 +59,7 @@
 - **Q62** v0.8.1 之后的下一阶段：用公开 v0.8.1 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。v0.8.1 已加固 apply 并发（只清理自有 backup/journal）与 BOM/字节哈希/校验器健壮性。
 - **Q63** v0.8.2 之后的下一阶段：用公开 v0.8.2 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。可选后续：目录 fsync 的崩溃持久性、回滚后安全再 apply（本轮只加只读 journals 列表与文档）。
 - **Q64** v0.8.3 之后的下一阶段：用公开 v0.8.3 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。本轮已补 fsync 持久性与 archive（回滚后安全再 apply）；仍开放：更主动的恢复策略、真实宿主验证。
+- **Q65** v0.8.4 之后的下一阶段：MITNC-1.0 已随 0.8.4 发布；用公开 v0.8.4 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。仍开放：更主动的恢复策略、真实宿主验证。
 
 
 ## Mugendai 项目约定
