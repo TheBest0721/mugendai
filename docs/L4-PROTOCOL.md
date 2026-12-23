@@ -16,11 +16,11 @@ recorded evidence, and it states what that evidence does and does not prove.
 
 ## How the user gets the package
 
-Three channels, in the order a reader should try them.
+Four channels, in the order a reader should try them.
 
 1. **npm registry** — the mainstream channel for a Node CLI:
 
-       npx -y mugendai@0.8.4 l4
+       npx -y mugendai@0.8.5 l4
 
    The name is unclaimed as of 2026-12-11 (HTTP 404 on the registry). Publishing
    needs the maintainer's account, `private: true` removed from package.json,
@@ -29,15 +29,26 @@ Three channels, in the order a reader should try them.
 
 2. **GitHub Release asset** — no npm account, one URL:
 
-       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.8.4/mugendai-0.8.4.tgz
+       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.8.5/mugendai-0.8.5.tgz
 
-   v0.8.4 carries the packed tarball as a release asset (sha256
-   7e096fdb…c9b69); confirm the bytes before reporting (see "Confirm the bytes first").
+   v0.8.5 carries the packed tarball as a release asset (sha256
+   93be14ee…d4ccd); confirm the bytes before reporting (see "Confirm the bytes first").
 
-3. **A tarball handed over directly** — zero infrastructure:
+3. **No npm: Node + tar** — the smallest path on a machine that has Node 22+ and tar:
+
+       tar -xzf mugendai-0.8.5.tgz
+       node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.5.tgz --expect <sha256>
+       node package/bin/mugendai.mjs l4 --json
+
+   There are zero runtime dependencies, so the extracted `package/` directory is
+   runnable as is: no install step, no PATH change, no DSH profile write. It
+   writes only ~/.mugendai and the report file. The tarball must still match the
+   published digest before reporting (see "Confirm the bytes first").
+
+4. **A tarball handed over directly** — zero infrastructure:
 
        npm pack
-       npm install -g ./mugendai-0.8.4.tgz
+       npm install -g ./mugendai-0.8.5.tgz
 
    This is the fallback when neither of the above is available. It costs the
    maintainer the file transfer and gives the user no provenance beyond what
@@ -51,11 +62,11 @@ writes only ~/.mugendai, and removes what it wrote.
 A global install is not required, and neither is a writable PATH. Install into a
 directory the user owns and run the CLI from there:
 
-    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.8.4.tgz
+    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.8.5.tgz
     node "$env:LOCALAPPDATA\mgd\node_modules\mugendai\bin\mugendai.mjs" l4
 
 On Linux and macOS the same shape works with a prefix under $HOME
-    (`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.8.4.tgz`). This path
+    (`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.8.5.tgz`). This path
 writes only inside that prefix and ~/.mugendai, needs no administrator rights,
 and leaves a system-wide Node installation untouched. It is the path to use when
 the account is not an administrator, and the one CI does not cover: the runners
@@ -93,12 +104,22 @@ sees PASS stops looking. 0.7.1 therefore returns 3 and prints
 PASS (host: N P0); 0.7.0 returned 0 in that case, which the independent review of
 that version called out (P0-3).
 
+### What the summary counts mean
+
+`summary.warnings` is the real-host doctor's warning count; `summary.conflicts`
+is the adapter-probe conflict count. Each is a non-negative integer when the
+step reported it and `null` when it did not — unknown is never written as 0.
+`humanL4()` prints those counts on the PASS line and adds "not a clean bill"
+when either count is non-zero or unknown: PASS means no step failed, not that
+the host is clean. Old reports that lack the two summary fields still work:
+the human view derives the counts from their steps.
+
 ### Confirm the bytes first
 
 The lock inside the package proves internal consistency only: it ships with the
 package and can be regenerated. The release itself is identified by the digest:
 
-    mugendai verify-artifact --file mugendai-0.8.4.tgz --expect <sha256>
+    mugendai verify-artifact --file mugendai-0.8.5.tgz --expect <sha256>
 
 Exit 0 is a match, 1 a mismatch, 70 an unreadable file, 64 a malformed digest. A package that matches
 its published digest is the only version worth reporting against.

@@ -16,9 +16,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const step = (id, verdict, detail = '', extra = {}) => ({ id, verdict, detail, ...extra });
 const four = (overrides = {}) => [
   step('package-integrity', 'pass', '0 issue(s) over 16 file(s)', { exit: 0 }),
-  step('empty-host', 'pass', 'exit 2, 0 P0, 2 warning(s)', { exit: 2 }),
-  step('real-host', 'observe', 'exit 2, 0 P0, 2 warning(s)', { exit: 2, data: { p0: 0 } }),
-  step('adapter-probe', 'pass', '1 conflict(s)', { exit: 0 }),
+  step('empty-host', 'pass', 'exit 2, 0 P0, 2 warning(s)', { exit: 2, data: { p0: 0, warnings: 2 } }),
+  step('real-host', 'observe', 'exit 2, 0 P0, 2 warning(s)', { exit: 2, data: { p0: 0, warnings: 2 } }),
+  step('adapter-probe', 'pass', '1 conflict(s)', { exit: 0, data: { conflicts: 1 } }),
 ].map((s) => (overrides[s.id] ? { ...s, ...overrides[s.id] } : s));
 
 test('a clean run passes and keeps the steps in a fixed order', () => {
@@ -141,4 +141,63 @@ test('the CLI exits 3 when the tool passes but the host has a P0', () => {
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('summary exposes warning and conflict counts and the human PASS is qualified', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four() });
+  assert.equal(report.summary.warnings, 2);
+  assert.equal(report.summary.conflicts, 1);
+  const out = humanL4(report);
+  assert.match(out, /RESULT: PASS[^\n]*2 warning\(s\), 1 conflict\(s\)/);
+  assert.match(out, /not a clean bill/i);
+});
+
+test('summary counts are null when a step did not report them, never a fabricated zero', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four({
+    'real-host': { data: { p0: 0 } },
+    'adapter-probe': { data: { schema: 'mugendai.conflict-report/1' } },
+  }) });
+  assert.equal(report.summary.warnings, null);
+  assert.equal(report.summary.conflicts, null);
+  assert.match(humanL4(report), /warnings unknown, conflicts unknown/);
+});
+
+test('a reported zero stays zero, not null', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four({
+    'real-host': { data: { p0: 0, warnings: 0 } },
+    'adapter-probe': { data: { conflicts: 0 } },
+  }) });
+  assert.equal(report.summary.warnings, 0);
+  assert.equal(report.summary.conflicts, 0);
+  assert.match(humanL4(report), /0 warning\(s\), 0 conflict\(s\)/);
+});
+
+test('humanL4 derives counts for a pre-0.8.5 report that lacks summary counts', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four({
+    'real-host': { data: { p0: 0, warnings: 3 } },
+    'adapter-probe': { data: { conflicts: 2 } },
+  }) });
+  delete report.summary.warnings;
+  delete report.summary.conflicts;
+  assert.match(humanL4(report), /3 warning\(s\), 2 conflict\(s\)/);
+});
+
+test('a malformed summary count is reported as unknown instead of becoming zero', () => {
+  const report = assembleL4({ version: '9.9.9', steps: four() });
+  report.summary.warnings = 'lots';
+  report.summary.conflicts = -1;
+  assert.match(humanL4(report), /warnings unknown, conflicts unknown/);
+});
+
+test('a failed report still shows its warning and conflict counts', () => {
+  const report = assembleL4({
+    version: '9.9.9',
+    steps: four({
+      'package-integrity': { verdict: 'fail', exit: 1 },
+      'real-host': { data: { p0: 0, warnings: 5 } },
+      'adapter-probe': { data: { conflicts: 2 } },
+    }),
+  });
+  assert.equal(report.summary.ok, false);
+  assert.match(humanL4(report), /RESULT: FAIL[^\n]*5 warning\(s\), 2 conflict\(s\)/);
 });

@@ -1,6 +1,6 @@
 # Mugendai
 
-> **Disclaimer.** Mugendai is an independent open-source project. It is not
+> **Disclaimer.** Mugendai is an independent source-available project. It is not
 > affiliated with, endorsed by, or sponsored by Bushiroad Inc., KADOKAWA, or
 > the BanG Dream! franchise. Related names are trademarks of their owners;
 > references are nominative and for inspiration only.
@@ -21,7 +21,7 @@ node bin/mugendai.mjs doctor --json             # 机器读
 node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 node bin/mugendai.mjs l4 --json                 # 外部验证报告（脱敏，可直接回传）
-node bin/mugendai.mjs verify-artifact --file mugendai-0.8.4.tgz --expect <sha256>   # 发布件核对
+node bin/mugendai.mjs verify-artifact --file mugendai-0.8.5.tgz --expect <sha256>   # 发布件核对
 ```
 
 退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配 / 70 文件读不了；用法错误 64，清单读不了 70。
@@ -36,6 +36,17 @@ npm install --prefix <tmp>/mgd ./mugendai-*.tgz
 node <tmp>/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
 ```
 
+更轻的路径不需要 npm：只要 Node 22+ 和 `tar`，从 GitHub Release 下载的 tgz 解压后直接运行（`package/` 就是包）：
+
+```bash
+tar -xzf mugendai-0.8.5.tgz
+node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.5.tgz --expect <sha256>
+node package/bin/mugendai.mjs check --json
+node package/bin/mugendai.mjs l4 --json
+```
+
+它不安装依赖、不改 PATH、不写 DSH profile；完整的新机步骤与核对 SHA 见 docs/NEW-MACHINE-VALIDATION.md。
+
 ## 验证
 
 `.github/workflows/ci.yml` 在 Ubuntu 与 Windows 上各跑 Node 22 和 24：语法检查、版本一致性、`check`、全部测试，以及 tarball 装进空目录后的安装链，全部跑在同一个提交上。第二台机器（GitHub runner）的证据与边界见 [docs/L3-EVIDENCE.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L3-EVIDENCE.md)。
@@ -46,7 +57,9 @@ L4（外部用户真实使用）尚未完成。包内自带一条命令的报告
 mugendai l4 --json     # 四步自检，脱敏，可直接贴回 issue
 ```
 
-四步分别是安装包自检、空 DSH home、本机环境、适配层 probe。判定口径、三条安装通道与回传格式见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)。
+四步分别是安装包自检、空 DSH home、本机环境、适配层 probe。判定口径、四条安装通道与回传格式见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)。
+
+`l4 --json` 的 `summary` 带 `warnings` 与 `conflicts` 计数（该步无法给出时为 `null`，不是 0）。人读的 PASS 会同时打印这两个计数；PASS 只表示没有步骤 fail，不代表主机无告警/冲突。
 
 新机（另一台干净机器）上要验证什么、怎么跑、什么算通过、结果记在哪里，统一见 [docs/NEW-MACHINE-VALIDATION.md](https://github.com/TheBest0721/mugendai/blob/main/docs/NEW-MACHINE-VALIDATION.md)。
 

@@ -8,6 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { validateReport } from '../methodology/conformance/lib.mjs';
+import { doctor, redact } from '../lib/doctor.mjs';
 
 // Edge cases a real DSH home produces: byte-order marks from Windows editors,
 // a single string where an array is expected, hosts packaged as dsh-app-boot,
@@ -416,6 +417,176 @@ test('a relative DSH_HOME is resolved and reported as an absolute path', async (
   try {
     const doc = await runDoctor('relative/dsh', { home });
     assert.ok(path.isAbsolute(doc.json.dsh.home), 'reported home must be absolute: ' + doc.json.dsh.home);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('doctor reads the host version from a dsh-runtimes runtime.json and probe agrees', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), JSON.stringify({
+      desktopVersion: '2.6.0', platform: 'win32', arch: 'x64',
+    }));
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].dshVersion, '2.6.0');
+    assert.match(doc.json.dsh.profiles[0].dshVersionSource || '', /runtime\.json/);
+    const check = doc.json.checks.find((c) => c.id === 'dsh-version');
+    assert.equal(check.ok, true);
+    assert.match(check.detail, /runtime\.json/);
+    const report = await runProbe(home);
+    assert.equal(report.host.version, '2.6.0');
+    assert.ok(!report.conflicts.some((c) => c.id === 'host-version-unknown'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a profile package version outranks runtime.json, and MUGENDAI_DSH_VERSION outranks both', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'profiles', 'alpha', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
+      JSON.stringify({ name: '@deepseek-ai/dsh', version: '2.5.0' }));
+    await put(path.join(home, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), JSON.stringify({
+      desktopVersion: '2.6.0',
+    }));
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].dshVersion, '2.5.0');
+    let overridden;
+    try {
+      const { stdout } = await execFileAsync(process.execPath, [CLI, 'doctor', '--json'], {
+        env: { ...process.env, DSH_HOME: home, USERPROFILE: path.dirname(home), HOME: path.dirname(home), MUGENDAI_DSH_VERSION: '9.9.9' },
+        windowsHide: true,
+      });
+      overridden = JSON.parse(stdout);
+    } catch (e) {
+      overridden = JSON.parse(e.stdout);
+    }
+    assert.equal(overridden.dsh.profiles[0].dshVersion, '9.9.9');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('when no version source is readable the doctor says what it checked instead of guessing', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    const doc = await runDoctor(home);
+    const check = doc.json.checks.find((c) => c.id === 'dsh-version');
+    assert.equal(check.ok, false);
+    assert.equal(check.level, 'P3');
+    assert.match(check.detail, /node_modules/);
+    assert.match(check.detail, /dsh-runtimes/);
+    assert.match(check.detail, /MUGENDAI_DSH_VERSION/);
+
+    await put(path.join(home, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), '{ not json');
+    const malformed = await runDoctor(home);
+    assert.equal(malformed.json.dsh.profiles[0].dshVersion, null, 'a malformed runtime.json must not become a version');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('conflicting runtime manifests stay unknown instead of picking one', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'dsh-runtimes', 'a', 'runtime.json'), JSON.stringify({ desktopVersion: '2.6.0' }));
+    await put(path.join(home, 'dsh-runtimes', 'b', 'runtime.json'), JSON.stringify({ desktopVersion: '2.7.0' }));
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].dshVersion, null, 'two different runtime versions are ambiguous');
+    assert.equal(doc.json.checks.find((c) => c.id === 'dsh-version').ok, false);
+    const report = await runProbe(home);
+    assert.equal(report.host.version, 'unknown');
+    assert.ok(report.conflicts.some((c) => c.id === 'host-version-unknown'));
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a runtime manifest still identifies the host with zero profiles or an unreadable profile', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), JSON.stringify({ desktopVersion: '2.6.0' }));
+    let doc = await runDoctor(home);
+    assert.equal(doc.json.checks.find((c) => c.id === 'dsh-version').ok, true, 'zero profiles must not hide a runtime version');
+    assert.match(doc.json.checks.find((c) => c.id === 'dsh-version').detail, /2\.6\.0/);
+    assert.equal((await runProbe(home)).host.version, '2.6.0');
+
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), '{ broken');
+    doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].dshVersion, '2.6.0', 'an unreadable profile manifest must not hide the runtime version');
+    assert.equal(doc.json.checks.find((c) => c.id === 'dsh-version').ok, true);
+    assert.equal((await runProbe(home)).host.version, '2.6.0');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('a whitespace desktopVersion does not shadow a valid version field', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), JSON.stringify({
+      desktopVersion: '   ', version: '2.8.0',
+    }));
+    const doc = await runDoctor(home);
+    assert.equal(doc.json.dsh.profiles[0].dshVersion, '2.8.0');
+    assert.equal((await runProbe(home)).host.version, '2.8.0');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('redacted doctor output does not carry runtime directory names in the new version source', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'profiles', 'alpha', 'package.json'), JSON.stringify({
+      name: 'alpha', dependencies: {}, dsh: { profile: { bundles: [] } },
+    }));
+    await put(path.join(home, 'dsh-runtimes', 'secret-runtime-dir', 'runtime.json'), JSON.stringify({ desktopVersion: '2.9.0' }));
+    const out = redact(await doctor({ dshHome: home, mugendaiHome: path.join(home, 'state') }));
+    const blob = JSON.stringify(out);
+    assert.ok(!blob.includes('secret-runtime-dir'), 'redacted output must not leak the runtime directory name');
+    assert.equal(out.dsh.profiles[0].dshVersionSource, 'dsh-runtimes/runtime.json');
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test('zero profiles still honor MUGENDAI_DSH_VERSION before a runtime manifest', async () => {
+  const home = await scratch();
+  try {
+    await put(path.join(home, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), JSON.stringify({ desktopVersion: '2.0.0' }));
+    const env = { ...process.env, DSH_HOME: home, USERPROFILE: path.dirname(home), HOME: path.dirname(home), MUGENDAI_DSH_VERSION: '1.2.3' };
+    let doc;
+    try {
+      const { stdout } = await execFileAsync(process.execPath, [CLI, 'doctor', '--json'], { env, windowsHide: true });
+      doc = JSON.parse(stdout);
+    } catch (e) {
+      doc = JSON.parse(e.stdout);
+    }
+    const check = doc.checks.find((c) => c.id === 'dsh-version');
+    assert.equal(check.ok, true, 'the env override must satisfy the zero-profile check');
+    assert.match(check.detail, /1\.2\.3/);
+    assert.doesNotMatch(check.detail, /2\.0\.0/);
+    const { stdout } = await execFileAsync(process.execPath, [PROBE, '--home', home], { env, windowsHide: true });
+    const report = JSON.parse(stdout);
+    assert.equal(report.host.version, '1.2.3');
+    assert.equal(report.host.source, 'env:MUGENDAI_DSH_VERSION');
   } finally {
     await rm(home, { recursive: true, force: true });
   }

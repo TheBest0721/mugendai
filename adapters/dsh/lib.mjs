@@ -27,6 +27,27 @@ async function fileExists(file) {
   try { await stat(file); return true; } catch { return false; }
 }
 
+// Same optional host-level source as the kernel doctor: the desktop runtime
+// manifest. Profiles remain the primary source; this is only a fallback.
+function runtimeVersionFrom(manifest) {
+  if (!manifest || typeof manifest !== 'object') return null;
+  for (const key of ['desktopVersion', 'version']) {
+    const value = manifest[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
+async function readRuntimeVersion(home) {
+  const found = new Set();
+  for (const name of await listDirs(path.join(home, 'dsh-runtimes'))) {
+    const version = runtimeVersionFrom(await readJson(path.join(home, 'dsh-runtimes', name, 'runtime.json')));
+    if (version) found.add(version);
+  }
+  if (found.size !== 1) return null;
+  return { version: [...found][0], source: 'dsh-runtimes/runtime.json' };
+}
+
 async function isDirectory(dir) {
   try { return (await stat(dir)).isDirectory(); } catch { return false; }
 }
@@ -188,6 +209,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   const profiles = await listDirs(profilesDir);
   // Same override the kernel honours, so both tools tell the same story.
   let hostVersion = process.env.MUGENDAI_DSH_VERSION || null;
+  let hostVersionSource = hostVersion ? 'env:MUGENDAI_DSH_VERSION' : null;
 
   for (const profile of profiles) {
     const profileDir = path.join(profilesDir, profile);
@@ -225,7 +247,11 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       // Match the kernel: the host may be packaged as dsh or as dsh-app-boot.
       for (const name of ['dsh', 'dsh-app-boot']) {
         const hostPkg = await readJson(path.join(profileDir, 'node_modules', '@deepseek-ai', name, 'package.json'));
-        if (hostPkg && typeof hostPkg.version === 'string') { hostVersion = hostPkg.version; break; }
+        if (hostPkg && typeof hostPkg.version === 'string') {
+          hostVersion = hostPkg.version;
+          hostVersionSource = 'profile:@deepseek-ai/' + name;
+          break;
+        }
       }
     }
 
@@ -498,14 +524,19 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   }
 
   if (!hostVersion) {
+    const runtime = await readRuntimeVersion(home);
+    if (runtime) { hostVersion = runtime.version; hostVersionSource = runtime.source; }
+  }
+
+  if (!hostVersion) {
     conflicts.push(conflict(
-      'host-version-unknown', 'version', 'Host version is not declared in a profile',
-      { kind: 'host', ref: 'profiles/*/node_modules/@deepseek-ai/dsh/package.json' }, 'warn',
+      'host-version-unknown', 'version', 'Host version is not declared in a profile or runtime manifest',
+      { kind: 'host', ref: 'profiles/*/node_modules/@deepseek-ai/dsh{,-app-boot}/package.json; dsh-runtimes/*/runtime.json' }, 'warn',
       { claim: 'Reports unknown instead of guessing a version', status: 'verified', evidenceRef: hostEvidence.id },
       { text: 'Unknown is reported as unknown', scope: 'read-only probe', evidenceRef: hostEvidence.id, comparable: false },
       ['Does not verify API compatibility'],
       ['The actual host version'],
-      { forModel: 'Report unknown; do not infer compatibility.', forUser: 'Set MUGENDAI_DSH_VERSION or install the host package in a profile.' },
+      { forModel: 'Report unknown; do not infer compatibility.', forUser: 'Set MUGENDAI_DSH_VERSION, install the host package in a profile, or provide dsh-runtimes/*/runtime.json.' },
       command, sampledAt, 'host-version-unknown'
     ));
   }
@@ -514,7 +545,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     schema: 'mugendai.conflict-report/1',
     generatedAt: sampledAt,
     subject: { name: 'mugendai', version, contract: 'mugendai.contract/1' },
-    host: { version: hostVersion || 'unknown', source: 'profiles/*/node_modules/@deepseek-ai/dsh/package.json' },
+    host: { version: hostVersion || 'unknown', source: hostVersionSource || 'profiles/*/node_modules/@deepseek-ai/dsh{,-app-boot}/package.json; dsh-runtimes/*/runtime.json' },
     conflicts,
     evidence,
   };

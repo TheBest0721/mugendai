@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +102,34 @@ test('published tarball is self-contained', async (t) => {
     const installed = path.join(app, 'node_modules', 'mugendai');
     const bin = path.join(installed, 'bin', 'mugendai.mjs');
     assert.ok(existsSync(path.join(installed, 'mugendai.json')), 'installed package must ship the manifest');
+
+    // The no-npm path: Node + tar are enough. npm pack's tarball has package/ at its root.
+    const extracted = path.join(tmp, 'extracted');
+    await mkdir(extracted, { recursive: true });
+    try {
+      execFileSync('tar', ['-xzf', tgz, '-C', extracted], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 });
+    } catch (e) {
+      throw new Error('tar extraction of the tarball failed: ' + String((e && (e.stderr || e.message)) || '').slice(0, 500));
+    }
+    const bare = path.join(extracted, 'package');
+    const bareBin = path.join(bare, 'bin', 'mugendai.mjs');
+    assert.ok(existsSync(bareBin), 'the tarball must extract to package/bin/mugendai.mjs');
+    assert.ok(existsSync(path.join(bare, 'mugendai.json')), 'the extracted package must ship its manifest without npm install');
+    const bareVersion = runNode(bareBin, ['version'], { env });
+    assert.equal(bareVersion.exit, 0);
+    assert.equal(bareVersion.stdout.trim(), pkg.version);
+    const digest = createHash('sha256').update(await readFile(tgz)).digest('hex');
+    const bareVerify = runNode(bareBin, ['verify-artifact', '--file', tgz, '--expect', digest], { env });
+    assert.equal(bareVerify.exit, 0, 'verify-artifact must run from a tar-extracted package: ' + (bareVerify.stderr || bareVerify.stdout).slice(0, 400));
+    assert.match(bareVerify.stdout, /^OK/);
+    const bareCheck = runNode(bareBin, ['check', '--json'], { env });
+    assert.equal(bareCheck.exit, 0, 'check must run from a tar-extracted package without npm: ' + (bareCheck.stderr || bareCheck.stdout).slice(0, 400));
+    assert.deepEqual(JSON.parse(bareCheck.stdout).issues, []);
+    const bareL4 = runNode(bareBin, ['l4', '--json'], { env });
+    assert.equal(bareL4.exit, 0, 'l4 must run from a tar-extracted package: ' + (bareL4.stderr || bareL4.stdout).slice(0, 400));
+    const bareReport = JSON.parse(bareL4.stdout);
+    assert.ok(Number.isInteger(bareReport.summary.warnings), 'l4 summary must expose warnings as a count');
+    assert.ok(Number.isInteger(bareReport.summary.conflicts), 'l4 summary must expose conflicts as a count');
     const { readdirSync, readFileSync } = await import('node:fs');
     const offenders = [];
     const walk = (dir) => {

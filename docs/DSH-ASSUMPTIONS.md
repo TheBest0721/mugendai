@@ -25,7 +25,7 @@ Checked against the upstream documentation on 2026-12-10. Each row says what the
 | Assumption | How the adapter handles it |
 | --- | --- |
 | The home is `~/.dsh` when `DSH_HOME` is unset. | `DSH_HOME` is the documented name; the `~/.dsh` default is observed locally, not quoted from a doc. The probe prints the resolved home so the reader can see which one it used. |
-| The host version is readable from `profiles/*/node_modules/@deepseek-ai/{dsh,dsh-app-boot}/package.json`. | Not documented as a storage location. The probe reports `host-version-unknown` instead of guessing, and honours `MUGENDAI_DSH_VERSION`. |
+| The host version is readable from `profiles/*/node_modules/@deepseek-ai/{dsh,dsh-app-boot}/package.json`, or from `$DSH_HOME/dsh-runtimes/*/runtime.json` (`desktopVersion`). | Not documented as a storage location (both are observed local layouts). The probe reports `host-version-unknown` instead of guessing, and honours `MUGENDAI_DSH_VERSION`; doctor records the source per profile. |
 | Profile backups are named `*.bak*`. | Only observed on this machine. The probe reports their presence as `info`, never as a blocker. |
 | `file:../..` specs that point into `archive/` or `Gravestone/` are stale. | Heuristic. The conflict says "points into an archive directory" and lists the spec; it does not claim the archive is unused. |
 
