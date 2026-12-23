@@ -43,6 +43,47 @@ function conflictBase(command, sampledAt, hashSeed) {
   };
 }
 
+// The id of a top-level patch row: a YAML scalar as a plain value, or quoted
+// with ' or ". A quoted id with spaces is ONE id. The old regex stopped at the
+// first whitespace, so "dup one" and dup looked like a duplicate and apply
+// would delete the wrong row. A shape this small reader cannot resolve returns
+// null: the row is not counted and not rewritten.
+export function patchRowId(line) {
+  const match = /^-\s+id:\s*(.*)$/.exec(line);
+  if (!match) return null;
+  const rest = match[1];
+  if (rest.startsWith("'")) {
+    let value = '';
+    for (let index = 1; index < rest.length; index += 1) {
+      if (rest[index] === "'") {
+        if (rest[index + 1] === "'") { value += "'"; index += 1; continue; }
+        return value === '' ? null : value;
+      }
+      value += rest[index];
+    }
+    return null; // unterminated quote: do not guess an id
+  }
+  if (rest.startsWith('"')) {
+    let index = 1;
+    let escaped = false;
+    for (; index < rest.length; index += 1) {
+      const char = rest[index];
+      if (escaped) { escaped = false; continue; }
+      if (char === '\\') { escaped = true; continue; }
+      if (char === '"') break;
+    }
+    if (index >= rest.length) return null;
+    try {
+      const value = JSON.parse(rest.slice(0, index + 1));
+      return typeof value === 'string' && value !== '' ? value : null;
+    } catch { return null; }
+  }
+  // A plain scalar ends at whitespace; # starts a comment only after whitespace.
+  const plain = /^(\S+)/.exec(rest);
+  if (!plain || plain[1].startsWith('#')) return null;
+  return plain[1];
+}
+
 // Top-level patch rows are the only rows a duplicate check may judge. Nested
 // `- id:` lines under a row's config are legitimate and must not be counted.
 function topLevelPatchRows(text) {
@@ -51,8 +92,11 @@ function topLevelPatchRows(text) {
   // duplicate of that id is silently missed.
   const body = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
   const counts = new Map();
-  for (const match of body.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
-    counts.set(match[1], (counts.get(match[1]) || 0) + 1);
+  for (const rawLine of body.split('\n')) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    const id = patchRowId(line);
+    if (id === null) continue;
+    counts.set(id, (counts.get(id) || 0) + 1);
   }
   return counts;
 }
@@ -60,7 +104,9 @@ function topLevelPatchRows(text) {
 async function addPatchDuplicates({ root, ownerRef, rel, command, sampledAt, evidence, conflicts }) {
   let raw;
   try { raw = await readFile(path.join(root, rel)); } catch { return; }
-  const ev = evidenceFor('E-patch-' + ownerRef, rel, raw, sampledAt);
+  // A profile may itself be called "home". Its evidence id must not collide with
+  // the real home patch's E-patch-home.
+  const ev = evidenceFor(rel === 'cordis.patch.yml' ? 'E-patch-home' : 'E-patch-profile-' + ownerRef, rel, raw, sampledAt);
   evidence.push(ev);
   const counts = topLevelPatchRows(raw.toString('utf8'));
   const duplicated = [...counts.entries()].filter(([, count]) => count > 1).map(([id]) => id).sort();
@@ -74,6 +120,9 @@ async function addPatchDuplicates({ root, ownerRef, rel, command, sampledAt, evi
       ? 'A patch row id is declared more than once in the home patch'
       : 'A patch row id is declared more than once in one profile patch',
     owner: { kind: 'host', ref: ownerRef },
+    // The host-relative file this layer is. owner.ref alone is ambiguous: a
+    // profile can be named "home", so plan must not guess the layer from the label.
+    target: rel,
     severity: 'warn',
     mugendaiCapability: { claim: 'Counts top-level patch row ids without interpreting the patch', status: 'verified', evidenceRef: ev.id },
     advantage: { text: 'A silently shadowed row is visible before it changes behaviour', scope: 'toy-host fixture', evidenceRef: ev.id, comparable: false },
@@ -276,9 +325,16 @@ export function rollbackCommandFor({ root = null, journalId } = {}) {
   return parts.join(' ');
 }
 
-// The patch layer a conflict points at, as a host-relative path. The adapter names
-// the owner; home is the only owner without a profile directory.
+// The patch layer a conflict points at, as a host-relative path. A report that
+// knows its layer carries `target`; the owner label alone is ambiguous because a
+// profile may itself be called "home". Older reports fall back to the label.
+const PATCH_TARGET_RE = /^(?:cordis\.patch\.yml|profiles\/[^/]+\/cordis\.patch\.yml)$/;
+
 function patchTargetFor(conflict) {
+  if (conflict.target !== undefined) {
+    if (typeof conflict.target === 'string' && PATCH_TARGET_RE.test(conflict.target) && !conflict.target.split('/').includes('..')) return conflict.target;
+    return null; // an explicit target outside the whitelist is refused, not guessed
+  }
   const owner = conflict.owner && conflict.owner.ref;
   if (owner === 'home') return 'cordis.patch.yml';
   // An invocation overlay is labelled "overlay/<basename>" and is not a host file.
@@ -317,7 +373,7 @@ function plannedAction(conflict, report, index) {
         afterSha256: null,
         backupRef: target + '.mugendai.bak',
         rollbackCmd: null,
-        blastRadius: conflict.owner && conflict.owner.ref === 'home' ? 'host' : 'profile',
+        blastRadius: target === 'cordis.patch.yml' ? 'host' : 'profile',
         dryRun: true,
       };
     }

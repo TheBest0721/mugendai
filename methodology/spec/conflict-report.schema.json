@@ -177,6 +177,13 @@
           },
           "additionalProperties": false
         },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Host-relative file of a persistent patch layer (cordis.patch.yml or profiles/<one segment>/cordis.patch.yml). Absent for overlays and non-patch conflicts."
+        },
         "severity": {
           "enum": [
             "blocker",

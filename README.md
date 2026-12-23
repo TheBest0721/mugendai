@@ -21,7 +21,7 @@ node bin/mugendai.mjs doctor --json             # 机器读
 node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 node bin/mugendai.mjs l4 --json                 # 外部验证报告（脱敏，可直接回传）
-node bin/mugendai.mjs verify-artifact --file mugendai-0.8.1.tgz --expect <sha256>   # 发布件核对
+node bin/mugendai.mjs verify-artifact --file mugendai-0.8.2.tgz --expect <sha256>   # 发布件核对
 ```
 
 退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配 / 70 文件读不了；用法错误 64，清单读不了 70。
@@ -86,11 +86,14 @@ node methodology/conformance/run.mjs --root <toy-host-root> --plan > plan.json
 node methodology/conformance/apply.mjs --root <toy-host-root> --plan plan.json             # dry-run
 node methodology/conformance/apply.mjs --root <toy-host-root> --plan plan.json --confirm
 node methodology/conformance/apply.mjs rollback --root <toy-host-root> --journal-id <id> --confirm
+node methodology/conformance/apply.mjs journals --root <toy-host-root>                # read-only journal state
 ```
 
 The runner needs the conformance fixture's `expected.json`; this is a methodology pilot, not a DSH-specific plan/apply CLI. Real `~/.dsh` was not written in this round.
 
 0.8.1 hardening (post-release adversarial review): backup/journal creation is exclusive and doubles as the lock between concurrent appliers — the loser fails with `backup-exists` or `journal-exists` and removes only the artifacts it created itself, so the winner keeps its rollback-capable state. A leading BOM no longer hides the first top-level patch row (it is still preserved on write). `file-hash` evidence now hashes raw bytes even for non-UTF-8 files (profile/home patches and `--patch` overlays). Malformed manifests and reports become validation errors instead of exceptions.
+
+0.8.2 hardening (second review): quoted patch ids are read whole — `"dup one"` and `dup` are different rows (previously ids were truncated at whitespace and apply could delete the wrong row); `patch-duplicate-row` conflicts carry their layer `target`, so a profile literally named `home` is planned against its own patch; `apply.mjs journals --root <root>` is a read-only journal listing with state, needsAttention and the rollback command.
 
 ## DSH adapter
 

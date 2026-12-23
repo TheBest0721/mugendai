@@ -102,6 +102,20 @@ test('patch-duplicate-row still fires when the patch starts with a BOM', async (
   });
 });
 
+test('quoted patch ids with spaces stay whole in the adapter report', async () => {
+  await withHome(async (home) => {
+    const dir = await makeProfile(home, 'alpha', { dependencies: {}, dsh: { profile: { bundles: [] } } });
+    const patchFile = path.join(dir, 'cordis.patch.yml');
+    await writeFile(patchFile, '- id: "dup one"\n  value: 1\n- id: dup\n  value: 2\n');
+    const distinct = await probe(home);
+    assert.ok(!distinct.conflicts.some((entry) => entry.id === 'patch-duplicate-row'), 'a quoted id is not its first word');
+    await writeFile(patchFile, '- id: "dup one"\n  value: 1\n- id: dup\n  value: 2\n- id: "dup one"\n  value: 3\n');
+    const repeated = await probe(home);
+    const dup = repeated.conflicts.find((entry) => entry.id === 'patch-duplicate-row');
+    assert.ok(dup, 'a repeated quoted id must still be reported');
+    assert.deepEqual(dup.affected.map((entry) => entry.ref), ['dup one']);
+  });
+});
 test('patch-row-replaced fires only when a later layer redeclares a row', async () => {
 
   await withHome(async (home) => {

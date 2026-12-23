@@ -68,8 +68,8 @@ function base(command, sampledAt, seed) {
   };
 }
 
-function conflict(id, domain, summary, owner, severity, capability, advantage, notClaimed, unknowns, decision, command, sampledAt, seed) {
-  return {
+function conflict(id, domain, summary, owner, severity, capability, advantage, notClaimed, unknowns, decision, command, sampledAt, seed, target = null) {
+  const out = {
     ...base(command, sampledAt, seed),
     id, domain, summary, owner, severity,
     mugendaiCapability: capability,
@@ -78,6 +78,49 @@ function conflict(id, domain, summary, owner, severity, capability, advantage, n
     unknowns,
     decision,
   };
+  // The host-relative file of a persistent patch layer. owner.ref alone is
+  // ambiguous: a profile may be called "home". Overlays have no file: no target.
+  if (target !== null) out.target = target;
+  return out;
+}
+
+// The id of a top-level patch row: a plain YAML scalar, or a quoted one with '
+// or ". A quoted id with spaces is ONE id; truncating it at whitespace made
+// "dup one" and dup look like a duplicate. Unparseable shapes return null.
+function patchRowId(line) {
+  const match = /^-\s+id:\s*(.*)$/.exec(line);
+  if (!match) return null;
+  const rest = match[1];
+  if (rest.startsWith("'")) {
+    let value = '';
+    for (let index = 1; index < rest.length; index += 1) {
+      if (rest[index] === "'") {
+        if (rest[index + 1] === "'") { value += "'"; index += 1; continue; }
+        return value === '' ? null : value;
+      }
+      value += rest[index];
+    }
+    return null;
+  }
+  if (rest.startsWith('"')) {
+    let index = 1;
+    let escaped = false;
+    for (; index < rest.length; index += 1) {
+      const char = rest[index];
+      if (escaped) { escaped = false; continue; }
+      if (char === '\\') { escaped = true; continue; }
+      if (char === '"') break;
+    }
+    if (index >= rest.length) return null;
+    try {
+      const value = JSON.parse(rest.slice(0, index + 1));
+      return typeof value === 'string' && value !== '' ? value : null;
+    } catch { return null; }
+  }
+  // A plain scalar ends at whitespace; # starts a comment only after whitespace.
+  const plain = /^(\S+)/.exec(rest);
+  if (!plain || plain[1].startsWith('#')) return null;
+  return plain[1];
 }
 
 // Only column-0 rows belong to a patch's top-level array; nested lists under a
@@ -88,8 +131,11 @@ function topLevelPatchRows(text) {
   // duplicate of that id is silently missed.
   const body = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
   const counts = new Map();
-  for (const match of body.matchAll(/^-\s+id:\s*['"]?([^\s#'"]+)/gm)) {
-    counts.set(match[1], (counts.get(match[1]) || 0) + 1);
+  for (const rawLine of body.split('\n')) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    const id = patchRowId(line);
+    if (id === null) continue;
+    counts.set(id, (counts.get(id) || 0) + 1);
   }
   return counts;
 }
@@ -191,7 +237,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     try { patchRaw = await readFile(patchPath); } catch { patchRaw = null; }
     const patchText = patchRaw === null ? null : patchRaw.toString('utf8');
     if (patchText !== null) {
-      const patchEv = evidenceFor('E-patch-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchRaw, sampledAt, 'file-hash');
+      const patchEv = evidenceFor('E-patch-profile-' + profile, 'profiles/' + profile + '/cordis.patch.yml', patchRaw, sampledAt, 'file-hash');
       evidence.push(patchEv);
       const rowCounts = topLevelPatchRows(patchText);
       if (rowCounts.size) profileLayers.set(profile, { label: 'profile/' + profile, rows: rowCounts, evidenceId: patchEv.id });
@@ -205,7 +251,8 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
           ['Does not decide which declaration wins', 'Does not parse the patch body'],
           ['Whether the later declaration is intentional'],
           { forModel: 'Report the duplicated row ids and the profile; do not pick a winner.', forUser: 'Merge the declarations or remove the shadowed one.' },
-          command, sampledAt, 'patch-duplicate-row:' + profile + ':' + duplicatedRows.join(',')
+          command, sampledAt, 'patch-duplicate-row:' + profile + ':' + duplicatedRows.join(','),
+          'profiles/' + profile + '/cordis.patch.yml'
         ), duplicatedRows.map((id) => ({ ref: id, detail: 'declared ' + rowCounts.get(id) + ' times' }))));
       }
     }
@@ -343,7 +390,8 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
         ['Does not decide which declaration wins', 'Does not parse the patch body'],
         ['Whether the later declaration is intentional'],
         { forModel: 'Report the duplicated row ids in the home patch; do not pick a winner.', forUser: 'Merge the declarations or remove the shadowed one.' },
-        command, sampledAt, 'patch-duplicate-row:home:' + homeDupes.join(',')
+        command, sampledAt, 'patch-duplicate-row:home:' + homeDupes.join(','),
+        'cordis.patch.yml'
       ), homeDupes.map((id) => ({ ref: id, detail: 'declared ' + homeRows.get(id) + ' times' }))));
     }
   }

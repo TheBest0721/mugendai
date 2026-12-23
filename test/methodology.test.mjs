@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { detectConflicts, validateReport, METHODOLOGY_VERSION } from '../methodology/conformance/lib.mjs';
+import { detectConflicts, validateReport, METHODOLOGY_VERSION, patchRowId } from '../methodology/conformance/lib.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,6 +50,16 @@ test('toy-host file-hash evidence hashes raw bytes and notices whitespace', asyn
   }
 });
 
+test('patchRowId reads plain, quoted and commented row ids', () => {
+  assert.equal(patchRowId('- id: dup'), 'dup');
+  assert.equal(patchRowId('- id: "dup one"'), 'dup one');
+  assert.equal(patchRowId("- id: 'it''s'"), "it's");
+  assert.equal(patchRowId('- id: "a\\"b"'), 'a"b');
+  assert.equal(patchRowId('- id: dup # trailing comment'), 'dup');
+  assert.equal(patchRowId('- id: dup#tag'), 'dup#tag');
+  assert.equal(patchRowId('- id: "unterminated'), null);
+  assert.equal(patchRowId('- config: x'), null);
+});
 test('detectConflicts ignores a leading BOM when counting top-level patch rows', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'mgd-methodology-bom-'));
   try {
@@ -63,6 +73,26 @@ test('detectConflicts ignores a leading BOM when counting top-level patch rows',
     assert.ok(dup, 'the first row after a BOM is still a top-level row');
     assert.deepEqual(dup.affected.map((entry) => entry.ref), ['dup']);
     assert.deepEqual(validateReport(report), []);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('detectConflicts keeps quoted row ids with spaces whole', async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'mgd-methodology-quoted-'));
+  try {
+    await mkdir(path.join(tmp, 'profiles', 'alpha'), { recursive: true });
+    await writeFile(path.join(tmp, 'host.json'), JSON.stringify({ version: 'test-host/1' }));
+    await writeFile(path.join(tmp, 'profiles', 'alpha', 'package.json'), JSON.stringify({ name: 'alpha', dsh: { profile: { bundles: [] } } }));
+    const patchFile = path.join(tmp, 'profiles', 'alpha', 'cordis.patch.yml');
+    await writeFile(patchFile, '- id: "dup one"\n  value: 1\n- id: dup\n  value: 2\n');
+    const distinct = await detectConflicts(tmp, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    assert.equal(distinct.conflicts.some((entry) => entry.id === 'patch-duplicate-row'), false, 'a quoted id is not its first word');
+    await writeFile(patchFile, '- id: "dup one"\n  value: 1\n- id: dup\n  value: 2\n- id: "dup one"\n  value: 3\n');
+    const repeated = await detectConflicts(tmp, { sampledAt: '2026-12-09T00:00:00.000Z' });
+    const dup = repeated.conflicts.find((entry) => entry.id === 'patch-duplicate-row');
+    assert.ok(dup, 'a repeated quoted id must still be reported');
+    assert.deepEqual(dup.affected.map((entry) => entry.ref), ['dup one']);
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
@@ -88,6 +118,7 @@ test('the methodology exports only the implemented surface', async () => {
     'METHODOLOGY_VERSION',
     'detectConflicts',
     'journalIdFor',
+    'patchRowId',
     'plan',
     'rollbackCommandFor',
     'validateReport',

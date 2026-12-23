@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { detectConflicts, plan } from '../methodology/conformance/lib.mjs';
-import { applyPlan, rollbackApply, ApplyError } from '../methodology/conformance/apply.mjs';
+import { applyPlan, rollbackApply, listJournals, ApplyError } from '../methodology/conformance/apply.mjs';
 
 const execFileAsync = promisify(execFile);
 const execAsync = promisify(exec);
@@ -346,4 +346,113 @@ test('CLI: plan -> dry-run -> confirm -> execute journal rollbackCmd', async (t)
   const rollbackResult = JSON.parse(rolled.stdout);
   assert.equal(rollbackResult.ok, true);
   assert.ok((await readFile(patchFile)).equals(before), 'the command stored in the journal must actually roll back');
+});
+
+test('a profile named home is planned against its own patch, not the home patch', async (t) => {
+  const root = await makeFixture(t, { patch: null });
+  const dir = path.join(root, 'profiles', 'home');
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'home', dsh: { profile: { bundles: [] } } }) + '\n');
+  const patchFile = path.join(dir, 'cordis.patch.yml');
+  await writeFile(patchFile, ['- id: dup', '  value: 1', '- id: keep', '  value: 2', '- id: dup', '  value: 3', ''].join('\n'));
+  const { planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 1);
+  assert.equal(planned.actions[0].target, 'profiles/home/cordis.patch.yml', 'a profile named home must not be remapped to the home patch');
+  assert.equal(planned.actions[0].blastRadius, 'profile');
+  assert.match(planned.actions[0].beforeSha256 || '', /^[0-9a-f]{64}$/, 'the before hash must come from the profile patch itself');
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(result.applied.length, 1);
+  assert.equal(result.applied[0].target, 'profiles/home/cordis.patch.yml');
+  assert.equal(await readFile(patchFile, 'utf8'), ['- id: keep', '  value: 2', '- id: dup', '  value: 3', ''].join('\n'));
+  assert.equal(existsSync(path.join(root, 'cordis.patch.yml')), false, 'apply must not invent a home patch file');
+});
+
+test('a real home patch and a profile named home get one action each with distinct targets', async (t) => {
+  const root = await makeFixture(t, { patch: null });
+  const dir = path.join(root, 'profiles', 'home');
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'home', dsh: { profile: { bundles: [] } } }) + '\n');
+  const profilePatch = path.join(dir, 'cordis.patch.yml');
+  const homePatch = path.join(root, 'cordis.patch.yml');
+  await writeFile(profilePatch, ['- id: pdup', '  value: 1', '- id: pdup', '  value: 2', ''].join('\n'));
+  await writeFile(homePatch, ['- id: hdup', '  value: 1', '- id: hdup', '  value: 2', ''].join('\n'));
+  const { planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 2);
+  assert.deepEqual(planned.actions.map((action) => action.target).sort(), ['cordis.patch.yml', 'profiles/home/cordis.patch.yml']);
+  assert.deepEqual(planned.actions.map((action) => action.blastRadius).sort(), ['host', 'profile']);
+  const result = await applyPlan({ root, plan: planned, confirm: true, allowHostScope: true });
+  assert.equal(result.applied.length, 2);
+  assert.equal(await readFile(profilePatch, 'utf8'), ['- id: pdup', '  value: 2', ''].join('\n'));
+  assert.equal(await readFile(homePatch, 'utf8'), ['- id: hdup', '  value: 2', ''].join('\n'));
+});
+
+test('quoted patch ids with spaces stay distinct: no false duplicate, no deletion', async (t) => {
+  const quoted = ['- id: "dup one"', '  value: 1', '- id: dup', '  value: 2', ''].join('\n');
+  const root = await makeFixture(t, { patch: quoted });
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile, 'utf8');
+  const { report, planned } = await plannedFor(root);
+  assert.equal(report.conflicts.some((conflict) => conflict.id === 'patch-duplicate-row'), false, 'different quoted ids are not duplicates');
+  assert.equal(planned.actions.length, 0);
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(result.applied.length, 0);
+  assert.equal(await readFile(patchFile, 'utf8'), before, 'apply must not delete a row with a different quoted id');
+  assert.equal(existsSync(path.join(root, '.mugendai')), false);
+});
+
+test('a quoted id repeated with its full value is still deduped', async (t) => {
+  const patch = ['- id: "dup one"', '  value: old', '- id: keep', '  value: 1', "- id: 'dup one'", '  value: last', ''].join('\n');
+  const after = ['- id: keep', '  value: 1', "- id: 'dup one'", '  value: last', ''].join('\n');
+  const root = await makeFixture(t, { patch });
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const { planned } = await plannedFor(root);
+  assert.equal(planned.actions.length, 1);
+  assert.ok(planned.actions[0].beforeSha256, 'the quoted-duplicate plan must point at the file evidence');
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  assert.equal(result.ok, true);
+  assert.equal(await readFile(patchFile, 'utf8'), after);
+});
+
+test('journals lists state read-only: verified, interrupted prepared, rolled-back and invalid', async (t) => {
+  const root = await makeFixture(t);
+  const patchFile = path.join(root, 'profiles', 'alpha', 'cordis.patch.yml');
+  const before = await readFile(patchFile);
+  const { planned } = await plannedFor(root);
+  assert.deepEqual((await listJournals({ root })).journals, [], 'no journal directory yet');
+  const result = await applyPlan({ root, plan: planned, confirm: true });
+  const journalFile = path.join(root, '.mugendai', 'journal', result.applied[0].journalId + '.json');
+  let listed = await listJournals({ root });
+  assert.equal(listed.schema, 'mugendai.apply-journal-list/1');
+  assert.equal(listed.journals.length, 1);
+  assert.equal(listed.journals[0].state, 'verified');
+  assert.equal(listed.journals[0].needsAttention, false);
+  assert.equal(listed.journals[0].target, 'profiles/alpha/cordis.patch.yml');
+  assert.equal(listed.journals[0].rollbackCmd, result.applied[0].rollbackCmd);
+
+  // Simulate a crash after the target write but before verification.
+  const journal = JSON.parse(await readFile(journalFile, 'utf8'));
+  journal.state = 'prepared';
+  delete journal.verifiedAt;
+  await writeFile(journalFile, JSON.stringify(journal, null, 2) + '\n');
+  const snapshot = await readFile(journalFile);
+  listed = await listJournals({ root });
+  assert.equal(listed.journals[0].state, 'prepared');
+  assert.equal(listed.journals[0].needsAttention, true, 'an interrupted journal must stand out');
+  assert.ok((await readFile(journalFile)).equals(snapshot), 'listing must not modify the journal');
+
+  // The rollback command carried by the interrupted journal still restores the bytes.
+  const rolled = await rollbackApply({ root, journalId: result.applied[0].journalId, confirm: true });
+  assert.equal(rolled.ok, true);
+  assert.ok((await readFile(patchFile)).equals(before));
+  listed = await listJournals({ root });
+  assert.equal(listed.journals[0].state, 'rolled-back');
+  assert.equal(listed.journals[0].rollbacks, 1);
+  assert.equal(listed.journals[0].needsAttention, false);
+
+  await writeFile(path.join(root, '.mugendai', 'journal', 'ffffffffffffffff.json'), '{not json');
+  listed = await listJournals({ root });
+  assert.equal(listed.journals.some((entry) => entry.journalId === 'ffffffffffffffff' && entry.state === 'invalid'), true, 'a broken journal is reported, not thrown');
+  const cli = JSON.parse((await execFileAsync(process.execPath, [APPLY_CLI, 'journals', '--root', root], { windowsHide: true })).stdout);
+  assert.equal(cli.schema, 'mugendai.apply-journal-list/1');
+  assert.equal(cli.journals.length, 2);
 });

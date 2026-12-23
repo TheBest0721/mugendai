@@ -2,14 +2,15 @@
 // Scope: only config-only actions for patch-duplicate-row on profile/home patch
 // files. Everything else stays a dry-run plan. Zero dependencies.
 
-import { readFile, writeFile, rename, stat, lstat, mkdir, realpath, open, rm } from 'node:fs/promises';
+import { readFile, writeFile, rename, stat, lstat, mkdir, realpath, open, rm, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { detectConflicts, validateReport, verify, plan, journalIdFor, rollbackCommandFor } from './lib.mjs';
+import { detectConflicts, validateReport, verify, plan, journalIdFor, rollbackCommandFor, patchRowId } from './lib.mjs';
 
 export const APPLY_SCHEMA = 'mugendai.apply/1';
 export const JOURNAL_SCHEMA = 'mugendai.apply-journal/1';
+export const JOURNAL_LIST_SCHEMA = 'mugendai.apply-journal-list/1';
 export const JOURNAL_DIR = '.mugendai/journal';
 
 const PLAN_SCHEMA = 'mugendai.plan/1';
@@ -142,8 +143,7 @@ function parsePatch(text) {
     const bare = lines[index].endsWith('\r') ? lines[index].slice(0, -1) : lines[index];
     if (/^-(?:\s|$)/.test(bare)) {
       current = { start: index, end: lines.length, id: null };
-      const match = bare.match(/^-\s+id:\s*['"]?([^\s#'"]+)/);
-      if (match) current.id = match[1];
+      current.id = patchRowId(bare); // same reader as detection: quoted ids stay whole
       items.push(current);
       seenItem = true;
       continue;
@@ -394,6 +394,46 @@ export async function applyPlan({ root, plan: planDoc, confirm = false, allowHos
   }
 }
 
+// Read-only: list what the journal directory holds and how each entry ended up.
+// After a crash (or an interrupted apply) the state is 'prepared'; needsAttention
+// says so and rollbackCmd is carried verbatim so the operator can run it.
+// This never writes and never guesses: unreadable entries are reported as invalid.
+export async function listJournals({ root } = {}) {
+  if (!root) fail('root-required', 'journal listing needs an explicit host root');
+  const rootReal = await realpath(path.resolve(root)).catch(() => { fail('root-missing', 'host root does not exist'); });
+  const dir = await ensureJournalDir(rootReal, false);
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); }
+  catch (error) {
+    if (error && error.code === 'ENOENT') return { schema: JOURNAL_LIST_SCHEMA, ok: true, root: rootReal, journals: [] };
+    throw error;
+  }
+  const journals = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const journalId = entry.name.slice(0, -5);
+    if (!JOURNAL_ID.test(journalId)) { journals.push({ journalId, state: 'invalid', error: 'journal file name is not a 16-hex id' }); continue; }
+    let journal;
+    try { journal = JSON.parse(await readFile(path.join(dir, entry.name), 'utf8')); }
+    catch { journals.push({ journalId, state: 'invalid', error: 'journal is not valid JSON' }); continue; }
+    if (!journal || journal.schema !== JOURNAL_SCHEMA || journal.journalId !== journalId) {
+      journals.push({ journalId, state: 'invalid', error: 'journal identity does not match ' + journalId });
+      continue;
+    }
+    journals.push({
+      journalId,
+      target: journal.target || null,
+      state: typeof journal.state === 'string' ? journal.state : 'unknown',
+      ts: journal.ts || null,
+      verifiedAt: journal.verifiedAt || null,
+      rollbacks: Array.isArray(journal.rollbacks) ? journal.rollbacks.length : 0,
+      rollbackCmd: typeof journal.rollbackCmd === 'string' ? journal.rollbackCmd : null,
+      needsAttention: journal.state === 'prepared',
+    });
+  }
+  journals.sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')) || String(a.journalId).localeCompare(String(b.journalId)));
+  return { schema: JOURNAL_LIST_SCHEMA, ok: true, root: rootReal, journals };
+}
 export async function rollbackApply({ root, journalId, confirm = false, now = new Date().toISOString() } = {}) {
   if (!root) fail('root-required', 'rollback needs an explicit host root');
   const rootReal = await realpath(path.resolve(root)).catch(() => { fail('root-missing', 'host root does not exist'); });
@@ -411,7 +451,7 @@ export async function rollbackApply({ root, journalId, confirm = false, now = ne
 
 function parseArgs(argv) {
   const out = { command: 'apply', flags: new Set(), values: new Map() };
-  if (argv[0] === 'rollback') { out.command = 'rollback'; argv = argv.slice(1); }
+  if (argv[0] === 'rollback' || argv[0] === 'journals') { out.command = argv[0]; argv = argv.slice(1); }
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (token === '--confirm' || token === '--allow-host-scope') { out.flags.add(token); continue; }
@@ -430,6 +470,11 @@ function parseArgs(argv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = args.values.get('--root') || process.cwd();
+  if (args.command === 'journals') {
+    // Read-only status: no --confirm, no writes, prints mugendai.apply-journal-list/1.
+    console.log(JSON.stringify(await listJournals({ root }), null, 2));
+    return;
+  }
   if (args.command === 'rollback') {
     const journalId = args.values.get('--journal-id');
     if (!journalId) fail('usage', 'rollback needs --journal-id <16 hex>');
