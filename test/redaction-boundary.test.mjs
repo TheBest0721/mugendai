@@ -397,3 +397,23 @@ test('a non-URL known spec token does not shield the path suffix after it', () =
     assert.ok(!detail.includes('secret'), 'the path suffix after a spec token outside a URL must still be scrubbed');
   });
 });
+
+test('a mixed URL continuation after a spec token is scrubbed whole', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see https://ci.example.com/build?log=/home/al/pkg secret/file /opt/shared/x']);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file:/home/al/pkg' }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('secret'), 'the whole mixed continuation after a spec token must be scrubbed');
+  });
+});
+
+test('a quoted known spec token keeps its URL continuation scrubbed', () => {
+  withPosixHome(() => {
+    const report = reportWith(["see https://ci.example.com/build?log=file:/home/al/O'Brien secret/file"]);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:/home/al/O'Brien" }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('secret'), 'the continuation after a quoted spec token must be scrubbed');
+  });
+});
