@@ -198,3 +198,26 @@ test('a URL path containing spaces is scrubbed through the whole path', () => {
     assert.ok(!blob.includes('passwords.txt'), 'the file name at the end of a spaced URL path must not leak');
   });
 });
+
+test('a known home path inside a URL path is scrubbed', () => {
+  const oldUser = process.env.USERPROFILE; const oldHome = process.env.HOME;
+  process.env.USERPROFILE = '/root'; process.env.HOME = '/root';
+  try {
+    const report = reportWith(['https://host/root/.ssh/id_rsa']);
+    report.dsh.home = '/root/.dsh';
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('/root'), 'a home path inside a URL path must be scrubbed');
+  } finally {
+    if (oldUser === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldUser;
+    if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+  }
+});
+
+test('a known local spec inside a URL span is still scrubbed', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see https://ci.example.com/build failed: file:../secret-pkg']);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file:../secret-pkg' }, { spec: '../secret-pkg' }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('secret-pkg'), 'a known local spec inside the URL match must not leak');
+  });
+});
