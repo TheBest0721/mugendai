@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F104,Q68,T47 -->
+<!-- deep-ptc:project-cards v1 next=R5,F106,Q69,T47 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=28 updated=2026-12-24T01:33:51.509Z -->
+<!-- card id=features kind=features rev=29 updated=2026-12-24T18:25:18.091Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -42,10 +42,12 @@
 - **F101** 0.8.4 发布（2026-12-24）：MITNC-1.0（MIT+NO CLAUDE，source-available）首次进入正式发布物；代码与 schema/fixtures 为 MITNC-1.0，package license=LicenseRef-MITNC-1.0，methodology 文档仍 CC BY 4.0。三 pack 一致 54,832 B/33 entries，sha256 7e096fdb…c9b69；verify-artifact、隔离安装四步 PASS；双 Node 157 tests/156 pass/1 skip；CI 51400703147 四 job 绿；tag v0.8.4→37fd4e2；Release 495004881，公开下载回读通过。
 - **F102** 0.8.5 诊断摩擦包（2026-12-24）：l4 summary 显式 warnings（real-host）/conflicts（adapter-probe）计数（unknown=null，不假0），human PASS/FAIL 均带计数并限定 PASS；doctor 与 adapter 同源版本识别（env → profile dsh/dsh-app-boot → dsh-runtimes/*/runtime.json desktopVersion/version；来源标识不含目录名、歧义/无源不猜；零 profile、坏 profile、env 优先级全覆盖）；README 许可口径改为 source-available 与 MITNC-1.0 一致；免 npm Node+tar 路径入文档并 pack-install 冒烟；test/syntax.test.mjs 在 CI 的 npm test 里逐个 node --check 全部 shipped .mjs（含 apply.mjs；PAT 无 workflow scope 故未改 workflow 文件）。真实宿主识别 0.3.0-rc.3（6 profiles），l4 summary {warnings:2,conflicts:3}；临期 FlyRouter/SCNet 两轮独立复核抓出 5 条缺陷均修复并终审 PASS。三 pack 一致 56,645 B/33 entries sha256 93be14ee…d4ccd；双 Node 172 tests/171 pass/1 skip；CI 51418984600 四 job 绿；tag v0.8.5→b7779fe；Release 495120073，asset 930005155，公开下载回读与 verify-artifact 通过。
 - **F103** 0.8.6 候选（2026-12-24，未发版，main 28e7cfe+b0697b6）：诊断主线加固 — redact 边界感知替换+POSIX 绝对路径兜底（不再把 /home/alice 裁成 ~ice，也不漏 /opt/...）、probe --home 缺值 exit64、command 参数引号；doctor/adapter 版本来源统一 trim 校验（空白不遮蔽 runtime 回退）、fingerprint 纳入 runtime-only 版本；非对象 manifest/dependencies 视为 malformed；state-dir 报实际测试路径；文档修 npm 渠道未上线（404）、免 npm 命令形态、陈旧 v0.8.4 digest、0.7.0 占位、通道/角色表述。8 条新回归（172→180），双 Node 180 tests/179 pass/1 skip；check OK 26 files/0 issues。
+- **F104** 0.8.6 已发布（2026-12-25）：tag v0.8.6→cbb34fd；GitHub Release 496427503 / asset 935881709；mugendai-0.8.6.tgz 57,706 B / 33 entries，sha256 b5bf1d46…73502；qiniu delta VERDICT PASS（27,063 tokens）；双 Node 180 tests/179 pass/1 skip；CI 51636109898（run 72）四 job 绿；隔离安装全链 PASS；公开下载回读 verify-artifact exit 0；Release body 与 notes 精确一致。诊断主线加固：redact 边界、probe --home exit64、cleanVersion、fingerprint runtime-only、quoteArg、非对象 manifest、state-dir 路径；文档同步 0.8.6。
+- **F105** redact() 边界加固（v0.8.6 之后 main，v0.8.7 候选未发版）：四轮 SCNet 独立对抗复核（FAIL 4/5/2/2）→ 修非 ASCII/空格/~<>/UNC//server/单反斜杠根/标点前导 POSIX/file URL/URL 内路径（known home、spec、空格 URL 路径、大小写 scheme、smb）/dshVersion；known token 用 NUL 哨兵、URL 回调 scrubPaths→known→scrubPaths；接受 and/or 邻接 over-redaction。test/redaction-boundary.test.mjs 14 tests；双 Node 194 tests/193 pass/1 skip；commits 2800f07→15a1120→ebeb842；CI 51641362980 / 51642490999 / 51643145813 均四 job 绿；最后修复后无独立 verdict（未验证）。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=23 updated=2026-12-24T01:33:51.858Z -->
+<!-- card id=requirements kind=requirements rev=24 updated=2026-12-24T18:25:18.238Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -64,6 +66,7 @@
 - **Q65** v0.8.4 之后的下一阶段：MITNC-1.0 已随 0.8.4 发布；用公开 v0.8.4 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。仍开放：更主动的恢复策略、真实宿主验证。
 - **Q66** v0.8.5 之后的下一阶段：用公开 v0.8.5 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。本轮完成诊断摩擦包（l4 计数/限定 PASS、版本源、README 许可口径、免 npm 路径、CI 语法覆盖）；因 PAT 无 workflow scope 未改 ci.yml，改由 npm test 的 syntax.test.mjs 对全部 shipped .mjs 跑 node --check。仍开放：更主动恢复策略、真实宿主验证。
 - **Q67** v0.8.5 之后的下一阶段（v0.8.6 候选已备在 main，未发版）：外部证据仍为 0（0 issue/PR/fork，v0.8.5 下载 1）；本地已修诊断主线 7 条（SCNet-Max 额度复核）+文档 6 条（FlyRouter 额度复核），8 新回归，双 Node 180/179/1。下一步：作者拍板 npm/许可/ruleset；用公开资产补 L4/L3；若要发 v0.8.6 需 delta 复核与全量发布仪式；apply 相关按法官对账暂停。
+- **Q68** v0.8.6 之后的下一阶段：main ebeb842 是 v0.8.7 候选（redact 边界四轮复核修复，未 bump）；若要发 v0.8.7 需最终 delta 复核 + bump/notes/pack×3/双 Node/CI/tag/Release/公开回读；外部证据仍为 0（L4 空、无 v0.8.6 新机 L3 行）；npm registry 仍 404/private（作者拍板）；MITNC 与 ruleset(tags) 待作者；apply 按 AGY 对账暂停；最后修复后无独立 verdict 是未验证项。
 
 
 ## Mugendai 项目约定
