@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F104,Q68,T46 -->
+<!-- deep-ptc:project-cards v1 next=R5,F104,Q68,T47 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -76,7 +76,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=45 updated=2026-12-23T19:32:42.659Z -->
+<!-- card id=tasks kind=tasks rev=46 updated=2026-12-24T01:39:44.998Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -123,3 +123,4 @@
 - **T43** [done] 结合用户提供的 Mugendai 评价，判断项目是走偏了还是产品还不够完善，并对照当前 v0.8.4 的实际状态逐条核对 (12/24)
 - **T44** [done] 若方向问题确需法官复核，按系统层《法官机制》走正式链路：准备自包含、只读、中立的法官审阅包，交用户手动粘贴到千问4max (12/24)
 - **T45** [done] 按最新夜间任务形态（夜间接力：主动 HANDOFF、额度感知等待、不设周期戳空转；本段用 deep sleep 授权执行 (12/24)
+- **T46** [done] 按最新夜间任务形态（夜间接力）继续推进 Mugendai v0.8.5 之后的主线：新会话接力、主动 HANDOFF、额 — 第七轮夜班完成：SCNet-Max 额度复核 7 条诊断主线缺陷 + FlyRouter 文档 6 条摩擦全修，8 条先红回归，双 Node 180 tests/179 pass，CI run 68/70 绿；v0.8.6 候选已推 main（未发版），报告+交接+F103/Q67 已落盘。 (12/24)
