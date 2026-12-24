@@ -11,7 +11,7 @@
     "bin/mugendai.mjs": "970847d559a696ba1ef4edcaf568dc9b8252b6633c6b91d218508ccee2225f91",
     "lib/artifact.mjs": "1bd6134a3ddeac448cd12c8f6b3c2db9518f452eccb397554c44bef252ee18d8",
     "lib/check.mjs": "d8eba188b798aac7f7d38adc7b1a49aaf7f0708cf0f2a0d7ad40b93d40ad0ecd",
-    "lib/doctor.mjs": "07b75230981d99063bbc00ea6f705b4c443e190cad0e57c17f237069b7b53b69",
+    "lib/doctor.mjs": "f08cff41bdf93d8b4e4dab94d417ca28f38ad58c98cb7e1befa35fdf8d7d97d0",
     "lib/l4.mjs": "d06bd21462f481a4450f02cb6831db3272be651bd3b9136cbe00383996229521",
     "lib/manifest.mjs": "cd7d66006e7cff21fd4087697de217c031588ab487566cc7f6afcdaaaa01ac6d",
     "methodology/METHODOLOGY.md": "5dbb2ba53a517fc82cc9b22620add89013dcf9583216c7dda4713b1a9d778d54",

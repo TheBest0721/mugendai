@@ -221,3 +221,63 @@ test('a known local spec inside a URL span is still scrubbed', () => {
     assert.ok(!blob.includes('secret-pkg'), 'a known local spec inside the URL match must not leak');
   });
 });
+
+test('a known spec containing an apostrophe is not split by URL masking', () => {
+  withPosixHome(() => {
+    const report = reportWith(["see https://ci.example.com/build failed: file:../O'Brien"]);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:../O'Brien" }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('Brien'), 'the tail after the quote must not leak');
+  });
+});
+
+test('a home path containing an apostrophe is scrubbed whole inside a URL', () => {
+  const oldUser = process.env.USERPROFILE; const oldHome = process.env.HOME;
+  process.env.USERPROFILE = "/home/O'Brien"; process.env.HOME = "/home/O'Brien";
+  try {
+    const report = reportWith(["https://host/home/O'Brien/secret"]);
+    report.dsh.home = "/home/O'Brien/.dsh";
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('Brien'), 'a quoted home path inside a URL must be scrubbed whole');
+  } finally {
+    if (oldUser === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldUser;
+    if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+  }
+});
+
+test('a known // spec is scrubbed inside an https URL', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see https://fileserver/secret-share']);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file://fileserver/secret-share' }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('fileserver'), 'the host part of a // known spec must not survive inside a URL');
+    assert.ok(!blob.includes('secret-share'), 'the share part of a // known spec must not survive inside a URL');
+  });
+});
+
+test('a second URL after whitespace is kept and masked separately', () => {
+  withPosixHome(() => {
+    const detail = redact(reportWith(['see https://a.example/x and https://b.example/y'])).checks[0].detail;
+    assert.ok(detail.includes('https://a.example/x'), 'the first URL must survive');
+    assert.ok(detail.includes('https://b.example/y'), 'a second URL after whitespace must not be swallowed');
+  });
+});
+
+test('a quoted known path inside a URL does not leave the rest of the URL path visible', () => {
+  withPosixHome(() => {
+    const report = reportWith(["https://host/../O'Brien/etc/passwd"]);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:../O'Brien" }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('Brien'), 'the quoted known path must not leak');
+    assert.ok(!blob.includes('passwd'), 'the URL path after the known value must still be scrubbed');
+  });
+});
+
+test('a known path ending in a quote does not shield the following URL path', () => {
+  withPosixHome(() => {
+    const report = reportWith(["https://host/../O'/etc/passwd"]);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:../O'" }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('/etc/passwd'), 'the URL path after a quote-ending known value must still be scrubbed');
+  });
+});
