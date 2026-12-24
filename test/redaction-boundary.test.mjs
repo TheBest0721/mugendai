@@ -367,3 +367,13 @@ test('a known value cannot match inside a broken-spec placeholder', () => {
     assert.ok(!detail.includes('\uE000') && !detail.includes('MGD') && !detail.includes('Brien'), 'the placeholder must stay intact and be restored to a single token');
   });
 });
+
+test('a known spec inside a URL does not shield the path suffix after its token', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see https://ci.example.com/build?log=/home/al/pkg/secret']);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file:/home/al/pkg' }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('secret'), 'the path suffix after a spec token inside a URL must still be scrubbed');
+  });
+});
