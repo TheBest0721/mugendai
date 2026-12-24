@@ -27,7 +27,7 @@ body:
       label: How did you install it?
       options:
         - GitHub Release tarball
-        - No npm: GitHub Release tarball (Node + tar)
+        - "No npm: GitHub Release tarball (Node + tar)"
         - tarball file handed over
         - clone + npm pack
         - other (say which below)
