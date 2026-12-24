@@ -1,0 +1,179 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { redact } from '../lib/doctor.mjs';
+
+// Round-8 adversarial probes: redact() must scrub absolute paths even when the
+// first POSIX segment is non-ASCII, when they arrive as file: URLs or UNC
+// shares, when they contain spaces, and when a version string is path-shaped.
+
+function reportWith(details, profiles = []) {
+  return {
+    schema: 'mugendai.doctor/1', generatedAt: 'x', host: {}, fingerprint: 'f',
+    dsh: { found: true, home: '/home/al/.dsh', profiles, sessions: {}, skills: 0, workspaceCount: 0 },
+    io: { tmp: true, home: true, encoding: 'utf-8' },
+    checks: details.map((detail, i) => ({ id: 'note' + i, level: 'P2', ok: true, detail })),
+    exit: 0,
+  };
+}
+
+function withPosixHome(fn) {
+  const oldUser = process.env.USERPROFILE; const oldHome = process.env.HOME;
+  process.env.USERPROFILE = '/home/al'; process.env.HOME = '/home/al';
+  try { fn(); } finally {
+    if (oldUser === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldUser;
+    if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+  }
+}
+
+
+function withWindowsHome(fn) {
+  const oldUser = process.env.USERPROFILE; const oldHome = process.env.HOME;
+  process.env.USERPROFILE = 'C:\\Users\\Alice'; process.env.HOME = 'C:\\Users\\Alice';
+  try { fn(); } finally {
+    if (oldUser === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldUser;
+    if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+  }
+}
+
+test('redact scrubs non-ASCII POSIX paths, file URLs and UNC paths', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([
+      'plain /opt/shared/secret',
+      ...[';', '[', '{', '|', '&', '<', '>'].map((p) => 'lead ' + p + '/opt/secret/x'),
+      'unicode /数据/秘密/file',
+      'file url file:///opt/secret/file',
+      'unc \\\\server\\share\\secret\\file.txt',
+      'slashunc //server/share/secret/x',
+      'rooted \\Windows\\System32\\secret\\x',
+      'url https://example.com/opt/x',
+      'relative and/or here',
+    ]));
+    const blob = JSON.stringify(out);
+    assert.ok(!blob.includes('secret'), 'plain path / file-URL fragments must not survive');
+    assert.ok(!blob.includes('数据') && !blob.includes('秘密'), 'a non-ASCII POSIX path must not survive');
+    assert.ok(!blob.includes('server\\share'), 'a UNC path must not survive');
+    assert.ok(!blob.includes('share/secret'), 'a //server/share path must not survive');
+    assert.ok(!blob.includes('Windows\\System32'), 'a single-backslash rooted path must not survive');
+    assert.ok(blob.includes('https://example.com/opt/x'), 'ordinary URLs must not be redacted');
+    assert.ok(blob.includes('and/or'), 'relative fragments must not be redacted');
+  });
+});
+
+test('redact scrubs whole absolute paths that contain spaces', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([
+      'posix /opt/My Secret/x',
+      'win C:\\Program Files\\secret\\x',
+      'unc \\\\server\\share folder\\secret files\\x',
+      'leader / My Secret/x',
+    ]));
+    const blob = JSON.stringify(out);
+    for (const needle of ['Secret', 'secret', 'Program Files', 'share folder', 'server']) {
+      assert.ok(!blob.includes(needle), 'a spaced absolute path leaked ' + JSON.stringify(needle));
+    }
+  });
+});
+
+test('redact scrubs a path-shaped dshVersion in the structured profile', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([], [{
+      name: 'p', dshVersion: '/home/alice/secret-version', dshVersionSource: 'profile:@deepseek-ai/dsh',
+      depCount: 0, installed: 0, bundleCount: 0, bundles: [], localSpecs: [],
+    }]));
+    const blob = JSON.stringify(out);
+    assert.ok(!blob.includes('secret-version'), 'structured dshVersion must pass through the same scrubber');
+    assert.ok(!blob.includes('alice'), 'dshVersion must not leak a path');
+  });
+});
+
+test('redact covers punctuation-led UNC and backslash-root paths', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([
+      ';\\server\\share\\secret\\file.txt',
+      '[\\server\\share\\secret\\file.txt]',
+      '<\\server\\share\\secret>',
+      ';\\Windows\\System32\\secret\\x',
+      ';//server/share/secret/x',
+      '[//server/share/secret/x]',
+    ]));
+    const blob = JSON.stringify(out);
+    for (const needle of ['secret', 'share', 'System32']) {
+      assert.ok(!blob.includes(needle), 'a punctuation-led absolute path leaked ' + JSON.stringify(needle));
+    }
+  });
+});
+
+test('redact scrubs paths containing ~, < or > instead of stopping there', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([
+      '/opt/secret~backup/x',
+      'C:\\secret~backup\\x',
+      'file:///opt/secret~backup/x',
+      '/opt/a<b/c',
+    ]));
+    const blob = JSON.stringify(out);
+    for (const needle of ['secret~backup', 'backup', '<b/c']) {
+      assert.ok(!blob.includes(needle), 'a path tail after ~/<> leaked ' + JSON.stringify(needle));
+    }
+  });
+});
+
+test('redact keeps a URL that follows a path, and a non-ASCII backslash root is scrubbed', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([
+      '/opt/secret/x https://example.com/opt/x',
+      'C:\\Program Files\\secret https://example.com/opt/x',
+      '\\数据\\秘密\\file',
+    ]));
+    const blob = JSON.stringify(out);
+    assert.ok(!blob.includes('/opt/secret'), 'the path before the URL must be scrubbed');
+    assert.ok(!blob.includes('Files\\secret'), 'the Windows path before the URL must be scrubbed');
+    assert.ok(!blob.includes('数据') && !blob.includes('秘密'), 'a non-ASCII backslash root must be scrubbed');
+    assert.equal((blob.match(/https:\/\/example\.com\/opt\/x/g) || []).length, 2, 'the URLs after the paths must survive');
+  });
+});
+
+test('a URL is kept but paths inside it are still scrubbed', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith([
+      'https://ci.example.com/build?log=/etc/passwd',
+      'https://host/Users/Alice/secret',
+    ]));
+    const blob = JSON.stringify(out);
+    assert.ok(!blob.includes('/etc/passwd'), 'a path inside a URL query must still be scrubbed');
+    assert.ok(!blob.includes('Alice/secret'), 'a /Users path inside a URL must still be scrubbed');
+    assert.ok(blob.includes('https://ci.example.com/build?log='), 'the URL itself must survive');
+  });
+});
+
+test('uppercase HTTP URLs are masked too and not swallowed by the preceding path', () => {
+  withPosixHome(() => {
+    const out = redact(reportWith(['/opt/secret HTTP://ci.example.com/build']));
+    const blob = JSON.stringify(out);
+    assert.ok(!blob.includes('secret'), 'the path must be scrubbed');
+    assert.ok(blob.includes('HTTP://ci.example.com/build'), 'the uppercase HTTP URL must survive');
+  });
+});
+
+test('Windows home children keep ~ and relative paths are not over-redacted', () => {
+  withWindowsHome(() => {
+    const report = reportWith(['home child C:\\Users\\Alice\\project\\out.log']);
+    report.dsh.home = 'C:\\Users\\Alice\\.dsh';
+    const out = redact(report);
+    assert.ok(!JSON.stringify(out).includes('Alice'), 'Windows home must be scrubbed');
+    assert.ok(out.checks[0].detail.includes('~\\project\\out.log'), 'a Windows home child must stay home-relative');
+  });
+  withPosixHome(() => {
+    const blob = JSON.stringify(redact(reportWith(['./src/index.js', '../config.json'])));
+    assert.ok(blob.includes('./src/index.js'), 'a ./ relative path must not be redacted');
+    assert.ok(blob.includes('../config.json'), 'a ../ relative path must not be redacted');
+  });
+});
+
+test('non-http scheme UNC forms are scrubbed too', () => {
+  withPosixHome(() => {
+    const blob = JSON.stringify(redact(reportWith(['smb://fileserver/secret-share'])));
+    assert.ok(!blob.includes('fileserver'), 'an smb UNC host must be scrubbed');
+    assert.ok(!blob.includes('secret-share'), 'an smb share name must be scrubbed');
+  });
+});
