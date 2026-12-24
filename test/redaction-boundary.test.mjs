@@ -347,3 +347,23 @@ test('a placeholder and an ordinary known spec in one detail both become single 
     assert.ok(!detail.includes('Brien'), 'the broken known spec must be tokenized after it is restored');
   });
 });
+
+test('a known spec with a /home/ suffix inside a URL is tokenized whole', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see https://ci.example.com/build failed: file:../CONFIDENTIAL/home/pkg']);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file:../CONFIDENTIAL/home/pkg' }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('CONFIDENTIAL'), 'the known spec inside a URL must be tokenized whole before scrubPaths');
+  });
+});
+
+test('a known value cannot match inside a broken-spec placeholder', () => {
+  withPosixHome(() => {
+    const report = reportWith(["see file:../O'Brien"]);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:../O'Brien" }, { spec: 'file:0' }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('\uE000') && !detail.includes('MGD') && !detail.includes('Brien'), 'the placeholder must stay intact and be restored to a single token');
+  });
+});
