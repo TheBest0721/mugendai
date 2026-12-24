@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F103,Q67,T46 -->
+<!-- deep-ptc:project-cards v1 next=R5,F104,Q68,T46 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=27 updated=2026-12-23T19:30:25.684Z -->
+<!-- card id=features kind=features rev=28 updated=2026-12-24T01:33:51.509Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -41,10 +41,11 @@
 - **F100** 0.8.3 加固（2026-12-24）：第三轮对抗复核。verify 现在要求 after 报告不再列被处理 target 的 patch-duplicate-row（kind: conflict 证据）；写入路径 fsync（backup/journal/atomic rename/journal 状态/archive；Windows 目录 fsync 跳过）；新 apply.mjs archive --journal-id --confirm 仅退役 state=rolled-back 且 target==beforeSha 的 journal+backup 到 .mugendai/archive/，之后同一 plan 可再 apply；文档化孤儿 .mugendai.bak。双 Node 157 tests/156 pass/1 skip；CI 51385684674 四 job 绿；tag v0.8.3→ec8ab86，Release 494911499，asset 52,927 B sha256 076e511f…6fa3a，下载回读 verify-artifact exit 0。
 - **F101** 0.8.4 发布（2026-12-24）：MITNC-1.0（MIT+NO CLAUDE，source-available）首次进入正式发布物；代码与 schema/fixtures 为 MITNC-1.0，package license=LicenseRef-MITNC-1.0，methodology 文档仍 CC BY 4.0。三 pack 一致 54,832 B/33 entries，sha256 7e096fdb…c9b69；verify-artifact、隔离安装四步 PASS；双 Node 157 tests/156 pass/1 skip；CI 51400703147 四 job 绿；tag v0.8.4→37fd4e2；Release 495004881，公开下载回读通过。
 - **F102** 0.8.5 诊断摩擦包（2026-12-24）：l4 summary 显式 warnings（real-host）/conflicts（adapter-probe）计数（unknown=null，不假0），human PASS/FAIL 均带计数并限定 PASS；doctor 与 adapter 同源版本识别（env → profile dsh/dsh-app-boot → dsh-runtimes/*/runtime.json desktopVersion/version；来源标识不含目录名、歧义/无源不猜；零 profile、坏 profile、env 优先级全覆盖）；README 许可口径改为 source-available 与 MITNC-1.0 一致；免 npm Node+tar 路径入文档并 pack-install 冒烟；test/syntax.test.mjs 在 CI 的 npm test 里逐个 node --check 全部 shipped .mjs（含 apply.mjs；PAT 无 workflow scope 故未改 workflow 文件）。真实宿主识别 0.3.0-rc.3（6 profiles），l4 summary {warnings:2,conflicts:3}；临期 FlyRouter/SCNet 两轮独立复核抓出 5 条缺陷均修复并终审 PASS。三 pack 一致 56,645 B/33 entries sha256 93be14ee…d4ccd；双 Node 172 tests/171 pass/1 skip；CI 51418984600 四 job 绿；tag v0.8.5→b7779fe；Release 495120073，asset 930005155，公开下载回读与 verify-artifact 通过。
+- **F103** 0.8.6 候选（2026-12-24，未发版，main 28e7cfe+b0697b6）：诊断主线加固 — redact 边界感知替换+POSIX 绝对路径兜底（不再把 /home/alice 裁成 ~ice，也不漏 /opt/...）、probe --home 缺值 exit64、command 参数引号；doctor/adapter 版本来源统一 trim 校验（空白不遮蔽 runtime 回退）、fingerprint 纳入 runtime-only 版本；非对象 manifest/dependencies 视为 malformed；state-dir 报实际测试路径；文档修 npm 渠道未上线（404）、免 npm 命令形态、陈旧 v0.8.4 digest、0.7.0 占位、通道/角色表述。8 条新回归（172→180），双 Node 180 tests/179 pass/1 skip；check OK 26 files/0 issues。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=22 updated=2026-12-23T19:30:25.960Z -->
+<!-- card id=requirements kind=requirements rev=23 updated=2026-12-24T01:33:51.858Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -62,6 +63,7 @@
 - **Q64** v0.8.3 之后的下一阶段：用公开 v0.8.3 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。本轮已补 fsync 持久性与 archive（回滚后安全再 apply）；仍开放：更主动的恢复策略、真实宿主验证。
 - **Q65** v0.8.4 之后的下一阶段：MITNC-1.0 已随 0.8.4 发布；用公开 v0.8.4 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。仍开放：更主动的恢复策略、真实宿主验证。
 - **Q66** v0.8.5 之后的下一阶段：用公开 v0.8.5 asset 补新机 L3 行；L4 仍需独立外部用户（Q53）；npm 渠道需作者决定去 private 并授权；GitHub ruleset 是否扩到 tags 待定；apply 接入 DSH 适配器需另行授权。本轮完成诊断摩擦包（l4 计数/限定 PASS、版本源、README 许可口径、免 npm 路径、CI 语法覆盖）；因 PAT 无 workflow scope 未改 ci.yml，改由 npm test 的 syntax.test.mjs 对全部 shipped .mjs 跑 node --check。仍开放：更主动恢复策略、真实宿主验证。
+- **Q67** v0.8.5 之后的下一阶段（v0.8.6 候选已备在 main，未发版）：外部证据仍为 0（0 issue/PR/fork，v0.8.5 下载 1）；本地已修诊断主线 7 条（SCNet-Max 额度复核）+文档 6 条（FlyRouter 额度复核），8 新回归，双 Node 180/179/1。下一步：作者拍板 npm/许可/ruleset；用公开资产补 L4/L3；若要发 v0.8.6 需 delta 复核与全量发布仪式；apply 相关按法官对账暂停。
 
 
 ## Mugendai 项目约定
