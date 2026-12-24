@@ -316,3 +316,34 @@ test('adjacent known tokens do not create a false URL scheme marker', () => {
     if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
   }
 });
+
+test('a broken spec elsewhere does not stop an ordinary known spec being scrubbed whole', () => {
+  withPosixHome(() => {
+    const report = reportWith(['dep -> file:../CONFIDENTIAL/home/pkg']);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file:../CONFIDENTIAL/home/pkg' }, { spec: "file:../O'Brien" }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('CONFIDENTIAL'), 'the whole known spec must be tokenized, not only its /home/ suffix');
+  });
+});
+
+test('a broken spec elsewhere leaves home children ~-relative', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see /home/al/project/out.log']);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:../O'Brien" }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(detail.includes('~/project/out.log'), 'home children must stay home-relative even when another spec is broken');
+  });
+});
+
+test('a placeholder and an ordinary known spec in one detail both become single tokens', () => {
+  withPosixHome(() => {
+    const report = reportWith(["dep -> file:../CONFIDENTIAL/home/pkg and x file:../O'Brien"]);
+    report.dsh.home = '/home/al/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file:../CONFIDENTIAL/home/pkg' }, { spec: "file:../O'Brien" }] }];
+    const detail = redact(report).checks[0].detail;
+    assert.ok(!detail.includes('CONFIDENTIAL'), 'the ordinary known spec must be tokenized whole before the extra scrub');
+    assert.ok(!detail.includes('Brien'), 'the broken known spec must be tokenized after it is restored');
+  });
+});
