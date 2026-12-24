@@ -22,22 +22,22 @@ channel 2, 3 or 4.
 
 1. **npm registry — not available yet.** This would be the mainstream channel
    for a Node CLI, but the package is still `private: true` and the registry
-   returns HTTP 404 as of 2026-12-25, so `npx -y mugendai@0.8.6 l4` cannot
+   returns HTTP 404 as of 2026-12-25, so `npx -y mugendai@0.8.7 l4` cannot
    work yet. Publishing needs the maintainer's account, `private: true` removed
    from package.json, and a release that has passed CI (docs/RELEASE.md); do
    not publish from a working tree that has not. Until then, skip this channel.
 
 2. **GitHub Release asset** — no npm account, one URL:
 
-       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.8.6/mugendai-0.8.6.tgz
+       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.8.7/mugendai-0.8.7.tgz
 
-   v0.8.6 carries the packed tarball as a release asset (sha256
-   b5bf1d46…73502); confirm the bytes before reporting (see "Confirm the bytes first").
+   v0.8.7 carries the packed tarball as a release asset (sha256
+   b1daec7e…d83116); confirm the bytes before reporting (see "Confirm the bytes first").
 
 3. **No npm: Node + tar** — the smallest path on a machine that has Node 22+ and tar:
 
-       tar -xzf mugendai-0.8.6.tgz
-       node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.6.tgz --expect <sha256>
+       tar -xzf mugendai-0.8.7.tgz
+       node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.7.tgz --expect <sha256>
        node package/bin/mugendai.mjs l4 --json
 
    There are zero runtime dependencies, so the extracted `package/` directory is
@@ -49,7 +49,7 @@ channel 2, 3 or 4.
    `npm pack`; the recipient then installs the tarball:
 
        [maintainer] npm pack
-       [recipient]  npm install -g ./mugendai-0.8.6.tgz
+       [recipient]  npm install -g ./mugendai-0.8.7.tgz
 
    This is the fallback when neither of the above is available. It costs the
    maintainer the file transfer and gives the user no provenance beyond what
@@ -63,11 +63,11 @@ writes only ~/.mugendai, and removes what it wrote.
 A global install is not required, and neither is a writable PATH. Install into a
 directory the user owns and run the CLI from there:
 
-    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.8.6.tgz
+    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.8.7.tgz
     node "$env:LOCALAPPDATA\mgd\node_modules\mugendai\bin\mugendai.mjs" l4
 
 On Linux and macOS the same shape works with a prefix under $HOME
-    (`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.8.6.tgz`). This path
+    (`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.8.7.tgz`). This path
 writes only inside that prefix and ~/.mugendai, needs no administrator rights,
 and leaves a system-wide Node installation untouched. It is the path to use when
 the account is not an administrator, and the one CI does not cover: the runners
@@ -127,7 +127,7 @@ the human view derives the counts from their steps.
 The lock inside the package proves internal consistency only: it ships with the
 package and can be regenerated. The release itself is identified by the digest:
 
-    mugendai verify-artifact --file mugendai-0.8.6.tgz --expect <sha256>
+    mugendai verify-artifact --file mugendai-0.8.7.tgz --expect <sha256>
 
 With channel 3 use `node package/bin/mugendai.mjs verify-artifact --file ... --expect ...`.
 
