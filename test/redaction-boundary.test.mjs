@@ -281,3 +281,38 @@ test('a known path ending in a quote does not shield the following URL path', ()
     assert.ok(!blob.includes('/etc/passwd'), 'the URL path after a quote-ending known value must still be scrubbed');
   });
 });
+
+test('a quoted // known spec inside an https URL is scrubbed through the rest of the URL path', () => {
+  withPosixHome(() => {
+    const report = reportWith(["https://fileserver/O'Brien/etc/passwd"]);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file://fileserver/O'Brien" }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('Brien'), 'the quoted // known spec must not leak');
+    assert.ok(!blob.includes('/etc/passwd'), 'the rest of the URL path after it must still be scrubbed');
+  });
+});
+
+test('a literal placeholder-like sequence in the input never restores a known value', () => {
+  withPosixHome(() => {
+    const report = reportWith(['see \uE0000\uE001x']);
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: "file:../O'Brien" }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes("O'Brien"), 'a literal placeholder-like sequence must not restore a known value');
+  });
+});
+
+test('adjacent known tokens do not create a false URL scheme marker', () => {
+  const oldUser = process.env.USERPROFILE; const oldHome = process.env.HOME;
+  process.env.USERPROFILE = '/root'; process.env.HOME = '/root';
+  try {
+    const report = reportWith(['see https://fileserver/secret-share/root/x']);
+    report.dsh.home = '/root/.dsh';
+    report.dsh.profiles = [{ name: 'p', localSpecs: [{ spec: 'file://fileserver/secret-share' }] }];
+    const blob = JSON.stringify(redact(report));
+    assert.ok(!blob.includes('\\u0000'), 'no raw NUL should remain in the serialized redacted report');
+    assert.ok(!blob.includes('secret-share'), 'the // known spec must be scrubbed');
+  } finally {
+    if (oldUser === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldUser;
+    if (oldHome === undefined) delete process.env.HOME; else process.env.HOME = oldHome;
+  }
+});
