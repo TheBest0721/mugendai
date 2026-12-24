@@ -177,3 +177,24 @@ test('non-http scheme UNC forms are scrubbed too', () => {
     assert.ok(!blob.includes('secret-share'), 'an smb share name must be scrubbed');
   });
 });
+
+test('a home path inside a URL query is still fully scrubbed', () => {
+  withPosixHome(() => {
+    const blob = JSON.stringify(redact(reportWith([
+      'https://ci.example.com/build?log=/home/al/secret',
+      'https://ci.example.com/build?log=/Users/Alice/secret',
+    ])));
+    assert.ok(!blob.includes('secret'), 'a home path inside a URL query must not leak a suffix');
+    assert.ok(blob.includes('https://ci.example.com/build?log='), 'the URL prefix must survive');
+  });
+});
+
+test('a URL path containing spaces is scrubbed through the whole path', () => {
+  withPosixHome(() => {
+    const blob = JSON.stringify(redact(reportWith([
+      'https://host/Users/Alice/My Documents/passwords.txt',
+    ])));
+    assert.ok(!blob.includes('Documents'), 'the tail of a spaced URL path must not leak');
+    assert.ok(!blob.includes('passwords.txt'), 'the file name at the end of a spaced URL path must not leak');
+  });
+});
