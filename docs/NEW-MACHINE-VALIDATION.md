@@ -54,7 +54,7 @@
 - “新机”满足 different machine 的条件，所以作者跑记 **L3**，不是 L4。L4-PROTOCOL 明写：同一作者在第二台机器上仍是 L3。
 - “0 会话”只是 clean-host 的现场条件，不会把 L3 变成 L4。
 - `docs/L4-EVIDENCE.md` 没有 L4 行：作者代跑的新机证据应加到 `docs/L3-EVIDENCE.md`，并在 Notes 写清 DSH / deep-ptc / 0 会话。
-- 若新机交给独立用户操作，他应使用 L4 issue 模板回传 `mugendai l4 --json`、本来想做什么、哪里意外；维护者在 L4-EVIDENCE 加一行并链接 issue。一个人、一台机器、一个版本 = 一行；一行也只是该版本在该平台的 L4，不是“跨平台支持”。
+- 若新机交给独立用户操作，他应使用 L4 issue 模板回传 `mugendai l4 --json`（免 npm 通道用 `node package/bin/mugendai.mjs l4 --json`）、本来想做什么、哪里意外；维护者在 L4-EVIDENCE 加一行并链接 issue。一个人、一台机器、一个版本 = 一行；一行也只是该版本在该平台的 L4，不是“跨平台支持”。
 
 ## 5. 新机验证流程（按顺序执行）
 
@@ -106,7 +106,7 @@ node "$MGD" check
 看结果：
 
 - `version` → `0.8.5`。
-- `verify-artifact` → `OK — sha256 7e096fdb…c9b69`，退出码 0。不匹配退出 1；文件读不了退出 70；摘要不是 64 位 hex 退出 64；都要停下来记失败，不要继续。
+- `verify-artifact` → `OK — sha256 93be14ee…d4ccd`，退出码 0。不匹配退出 1；文件读不了退出 70；摘要不是 64 位 hex 退出 64；都要停下来记失败，不要继续。
 - `check` → `OK — 26 file(s), 0 issue(s)`，退出码 0。
 - 为什么还要 `verify-artifact`：包内锁只证明包内部自洽；**外部 SHA-256** 才证明拿到的是发布的那一份字节。
 - 安装用用户前缀，不改 PATH、不要求管理员；非管理员账号正好走这条 L3 变体路线。
@@ -239,7 +239,7 @@ conflicts 明细（id × 数量）：
 落在哪里：
 
 - **作者自己在新机跑**：在 [docs/L3-EVIDENCE.md](L3-EVIDENCE.md) 加一行（沿用该表的列；Notes 写 DSH rc.4 / deep-ptc 2.9.9 / 会话数（实测 2）/ 关键 warning）。
-- **外部用户跑**：请他按 `.github/ISSUE_TEMPLATE/l4-report.yml` 发 issue（`mugendai l4 --json` 的完整 JSON + “本来想做什么” + “什么让你意外”）。然后维护者在 [docs/L4-EVIDENCE.md](L4-EVIDENCE.md) 加一行并链接 issue。不要改写用户原文。
+- **外部用户跑**：请他按 `.github/ISSUE_TEMPLATE/l4-report.yml` 发 issue（`l4 --json` 的完整 JSON——全局安装用 `mugendai l4 --json`，免 npm 通道用 `node package/bin/mugendai.mjs l4 --json`；加上“本来想做什么” + “什么让你意外”）。然后维护者在 [docs/L4-EVIDENCE.md](L4-EVIDENCE.md) 加一行并链接 issue。不要改写用户原文。
 - **失败也记**：失败是新行 / 新 issue，不覆盖旧行；写明哪一步、退出码、detail 第一行。
 
 ### 5.7 常见误判 / 不要做的事

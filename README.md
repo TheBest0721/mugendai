@@ -15,6 +15,8 @@ Mugendai（無限大）是一个可组合的开发流程内核。v0 只有一个
 
 ## 快速开始
 
+以下命令从源码 checkout 运行；从发布 tarball 解压后，用下一节的 `package/bin/mugendai.mjs` 形式。
+
 ```bash
 node bin/mugendai.mjs doctor                    # 人读摘要
 node bin/mugendai.mjs doctor --json             # 机器读
@@ -51,10 +53,11 @@ node package/bin/mugendai.mjs l4 --json
 
 `.github/workflows/ci.yml` 在 Ubuntu 与 Windows 上各跑 Node 22 和 24：语法检查、版本一致性、`check`、全部测试，以及 tarball 装进空目录后的安装链，全部跑在同一个提交上。第二台机器（GitHub runner）的证据与边界见 [docs/L3-EVIDENCE.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L3-EVIDENCE.md)。
 
-L4（外部用户真实使用）尚未完成。包内自带一条命令的报告器，外部用户装好之后运行：
+L4（外部用户真实使用）尚未完成。包内自带一条命令的报告器，外部用户装好之后运行（免 npm 的 tarball 路径没有全局 `mugendai` 命令，用 `node package/bin/mugendai.mjs`）：
 
 ```bash
-mugendai l4 --json     # 四步自检，脱敏，可直接贴回 issue
+node package/bin/mugendai.mjs l4 --json   # 免 npm（GitHub Release tarball 解压后）
+mugendai l4 --json                        # 已全局安装时
 ```
 
 四步分别是安装包自检、空 DSH home、本机环境、适配层 probe。判定口径、四条安装通道与回传格式见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)。

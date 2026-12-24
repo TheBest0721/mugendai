@@ -16,16 +16,16 @@ recorded evidence, and it states what that evidence does and does not prove.
 
 ## How the user gets the package
 
-Four channels, in the order a reader should try them.
+Four channels exist. **Channel 1 is not live yet** (the package is still private and the
+registry returns 404, checked 2026-12-24). An outside user today should use
+channel 2, 3 or 4.
 
-1. **npm registry** — the mainstream channel for a Node CLI:
-
-       npx -y mugendai@0.8.5 l4
-
-   The name is unclaimed as of 2026-12-11 (HTTP 404 on the registry). Publishing
-   needs the maintainer's account, `private: true` removed from package.json,
-   and a release that has passed CI (docs/RELEASE.md); do not publish from a
-   working tree that has not.
+1. **npm registry — not available yet.** This would be the mainstream channel
+   for a Node CLI, but the package is still `private: true` and the registry
+   returns HTTP 404 as of 2026-12-24, so `npx -y mugendai@0.8.5 l4` cannot
+   work yet. Publishing needs the maintainer's account, `private: true` removed
+   from package.json, and a release that has passed CI (docs/RELEASE.md); do
+   not publish from a working tree that has not. Until then, skip this channel.
 
 2. **GitHub Release asset** — no npm account, one URL:
 
@@ -45,10 +45,11 @@ Four channels, in the order a reader should try them.
    writes only ~/.mugendai and the report file. The tarball must still match the
    published digest before reporting (see "Confirm the bytes first").
 
-4. **A tarball handed over directly** — zero infrastructure:
+4. **A tarball handed over directly** — zero infrastructure. The maintainer runs
+   `npm pack`; the recipient then installs the tarball:
 
-       npm pack
-       npm install -g ./mugendai-0.8.5.tgz
+       [maintainer] npm pack
+       [recipient]  npm install -g ./mugendai-0.8.5.tgz
 
    This is the fallback when neither of the above is available. It costs the
    maintainer the file transfer and gives the user no provenance beyond what
@@ -74,8 +75,15 @@ are administrators.
 
 ## What the user runs
 
-    mugendai l4              # human summary
-    mugendai l4 --json       # the report to send back
+The bare `mugendai` forms assume a global install (channel 2 or 4, or an npm
+prefix on PATH). After channel 3 (the no-npm tar) they do not exist; run the
+same subcommands through the extracted package:
+
+    node package/bin/mugendai.mjs l4              # channel 3 — human summary
+    node package/bin/mugendai.mjs l4 --json       # channel 3 — the report to send back
+
+    mugendai l4              # global install only — human summary
+    mugendai l4 --json       # global install only — the report to send back
 
 Four steps, and what each one means:
 
@@ -120,6 +128,8 @@ The lock inside the package proves internal consistency only: it ships with the
 package and can be regenerated. The release itself is identified by the digest:
 
     mugendai verify-artifact --file mugendai-0.8.5.tgz --expect <sha256>
+
+With channel 3 use `node package/bin/mugendai.mjs verify-artifact --file ... --expect ...`.
 
 Exit 0 is a match, 1 a mismatch, 70 an unreadable file, 64 a malformed digest. A package that matches
 its published digest is the only version worth reporting against.
