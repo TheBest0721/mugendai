@@ -29,6 +29,10 @@ async function fileExists(file) {
 
 // Same optional host-level source as the kernel doctor: the desktop runtime
 // manifest. Profiles remain the primary source; this is only a fallback.
+function cleanVersion(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
 function runtimeVersionFrom(manifest) {
   if (!manifest || typeof manifest !== 'object') return null;
   for (const key of ['desktopVersion', 'version']) {
@@ -208,7 +212,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   const profilesDir = path.join(home, 'profiles');
   const profiles = await listDirs(profilesDir);
   // Same override the kernel honours, so both tools tell the same story.
-  let hostVersion = process.env.MUGENDAI_DSH_VERSION || null;
+  let hostVersion = cleanVersion(process.env.MUGENDAI_DSH_VERSION);
   let hostVersionSource = hostVersion ? 'env:MUGENDAI_DSH_VERSION' : null;
 
   for (const profile of profiles) {
@@ -223,6 +227,9 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
     const pkgText = pkgRaw === null ? null : pkgRaw.toString('utf8');
     let pkg = null;
     try { pkg = pkgText === null ? null : JSON.parse(stripBom(pkgText)); } catch { pkg = null; }
+    // Valid JSON that is not a plain object (null, an array, a string) is an
+    // unreadable manifest, not an empty profile.
+    if (pkg && (typeof pkg !== 'object' || Array.isArray(pkg))) pkg = null;
     if (!pkg) {
       if (await fileExists(path.join(profileDir, 'package.json'))) {
         const badEv = evidenceFor('E-' + profile, rel, pkgRaw ?? 'unreadable', sampledAt, pkgRaw ? 'file-hash' : 'doc');
@@ -247,8 +254,9 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       // Match the kernel: the host may be packaged as dsh or as dsh-app-boot.
       for (const name of ['dsh', 'dsh-app-boot']) {
         const hostPkg = await readJson(path.join(profileDir, 'node_modules', '@deepseek-ai', name, 'package.json'));
-        if (hostPkg && typeof hostPkg.version === 'string') {
-          hostVersion = hostPkg.version;
+        const hv = hostPkg && cleanVersion(hostPkg.version);
+        if (hv) {
+          hostVersion = hv;
           hostVersionSource = 'profile:@deepseek-ai/' + name;
           break;
         }
@@ -342,7 +350,8 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
 
     const missingDeps = [];
     const archivedDeps = [];
-    for (const [dep, spec] of Object.entries(pkg.dependencies || {})) {
+    const depTable = pkg.dependencies && typeof pkg.dependencies === 'object' && !Array.isArray(pkg.dependencies) ? pkg.dependencies : {};
+    for (const [dep, spec] of Object.entries(depTable)) {
       if (typeof spec !== 'string' || !/^(file|link):/.test(spec)) continue;
       const raw = spec.replace(/^(file|link):/, '');
       const resolved = path.isAbsolute(raw) ? raw : path.resolve(profileDir, raw);
