@@ -15,7 +15,7 @@ const SHA = 'b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1';
 
 test('L4-PROTOCOL gives the full v0.8.8 digest and an OS hash pre-check before tar', () => {
   assert.ok(PROTOCOL.includes(SHA), 'full 64-hex digest must be printed');
-  assert.ok(!PROTOCOL.includes('b1daec7e…d83116'), 'truncated digest must not be the only form');
+  assert.ok(!PROTOCOL.includes('b58a8765…112f1'), 'truncated digest must not be the only form');
   const native = PROTOCOL.indexOf('Get-FileHash -Algorithm SHA256');
   assert.ok(native > 0, 'PowerShell hash pre-check');
   assert.ok(PROTOCOL.includes('sha256sum mugendai-0.8.8.tgz'), 'POSIX hash pre-check');

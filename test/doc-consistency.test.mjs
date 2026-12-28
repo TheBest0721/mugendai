@@ -92,4 +92,6 @@ test('b3 follow-ups: no relative docs links in README, POSIX blocks use set -e, 
   assert.match(NMV.slice(a, b), /```sh\nset -e/, '5.1 POSIX block must stop on a failed hash check');
   assert.match(NMV.slice(b, c), /```sh\nset -e/, '5.1b POSIX block must stop on a failed hash check');
   assert.match(PROTOCOL, /empty ~\/\.mugendai directory stays if it was empty before/, 'second side-effect paragraph qualified');
+  assert.ok(!NMV.includes('b1daec7e…d83116'), 'no stale truncated v0.8.7 digest in NMV');
+  assert.ok(NMV.includes(SHA), 'NMV shows the full v0.8.8 digest');
 });
