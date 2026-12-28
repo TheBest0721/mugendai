@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R5,F108,Q71,T52 -->
+<!-- deep-ptc:project-cards v1 next=R5,F108,Q71,T53 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -49,7 +49,7 @@
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=26 updated=2026-12-28T05:56:22.907Z -->
+<!-- card id=requirements kind=requirements rev=27 updated=2026-12-28T11:25:06.979Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -70,7 +70,7 @@
 - **Q67** v0.8.5 之后的下一阶段（v0.8.6 候选已备在 main，未发版）：外部证据仍为 0（0 issue/PR/fork，v0.8.5 下载 1）；本地已修诊断主线 7 条（SCNet-Max 额度复核）+文档 6 条（FlyRouter 额度复核），8 新回归，双 Node 180/179/1。下一步：作者拍板 npm/许可/ruleset；用公开资产补 L4/L3；若要发 v0.8.6 需 delta 复核与全量发布仪式；apply 相关按法官对账暂停。
 - **Q68** v0.8.6 之后的下一阶段：main ebeb842 是 v0.8.7 候选（redact 边界四轮复核修复，未 bump）；若要发 v0.8.7 需最终 delta 复核 + bump/notes/pack×3/双 Node/CI/tag/Release/公开回读；外部证据仍为 0（L4 空、无 v0.8.6 新机 L3 行）；npm registry 仍 404/private（作者拍板）；MITNC 与 ruleset(tags) 待作者；apply 按 AGY 对账暂停；最后修复后无独立 verdict 是未验证项。
 - **Q69** v0.8.7 之后的下一阶段（2026-12-25）：v0.8.7 已发布（tag→ece45c5，Release 496556361，asset 60,302 B sha256 b1daec7e…d83116，213 tests/212 pass/1 skip）；redact() 边界最终独立复核 SCNet final11 PASS。下一步：用公开 v0.8.7 asset 补新机 L3 行；L4 仍需独立外部用户（仍空）；npm 渠道/许可采用/ruleset(tags) 待作者拍板；apply 按 AGY 对账暂停；后续若再改 redact()，需再取独立 verdict。
-- **Q70** v0.8.8 之后（2026-12-28）：L4 仍需独立外部用户；没有 v0.8.8 新机 L3 行；npm 渠道 / MITNC / ruleset(tags) 仍待作者；apply 冻结；后续若改 redact() 需再取独立 verdict。下一步：用公开 v0.8.8 asset 按 docs/NEW-MACHINE-VALIDATION.md 补新机 L3 行；继续等外部 L4 issue；其余同 Q69。
+- **Q70** v0.8.8 之后（2026-12-28，night12 复核）：L4 仍需独立外部用户；没有 v0.8.8 新机 L3 行；npm 渠道 / MITNC / ruleset(tags) 仍待作者；apply 冻结；后续若改 redact() 需再取独立 verdict。本机是作者主机 MACBOOKPRO（非管理员），WSL 未装发行版、无 Docker/QEMU/VirtualBox/Windows Sandbox/Hyper-V 管理服务、无 E:\DSHworkspace、无网络盘或远程桌面入口，GitHub 0 issue → 本机无法取得新机 L3，不造行。已把 external-pilot 包刷新到 v0.8.8（_analysis/night12-20261228/external-pilot/，未发送）。下一步：作者在另一台新机按 docs/NEW-MACHINE-VALIDATION.md 用公开 v0.8.8 asset 实跑并记 L3；把外测包发给独立用户等 L4 issue。
 
 
 ## Mugendai 项目约定
@@ -83,7 +83,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=51 updated=2026-12-27T04:04:31.086Z -->
+<!-- card id=tasks kind=tasks rev=52 updated=2026-12-28T05:58:44.711Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -136,3 +136,4 @@
 - **T49** [done] 按最新夜间任务形态起草两段式夜间任务：第一段对话负责定稿第二段对话的提示词。 — 夜间两段式定界完成：第二段规范任务词与细则已交，去重切片=v0.8.7 外部冷启动实证 (12/25)
 - **T50** [done] G1 开工快照与去重核对：确认 cwd=D:\Zero\projects\mugendai，读必读文件，存 git/ve (12/25)
 - **T51** [done] 按 handoff 接续 C02：定 v1.7 处理 deep-ptc-wiki skill 绝对路径（同源豁免或禁 s — C02 v1.7 同源豁免轮结束：v1.7 预注册/重建/preflight/smoke PASS；pilot 5 格后 P15-C-k0 11 viol→按协议停（P47 4 格 valid）；σ/N 未做；新根因 R15 外部目录+v1.6 遗留，已写 handoff 交 v1.8；closeout PASS。 (12/27)
+- **T52** [done] 接着 v0.8.7（main fc8ec16）继续推进 Mugendai 主线：清掉 night10 的遗留文档摩擦，并 (12/28)
