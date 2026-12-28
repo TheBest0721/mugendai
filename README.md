@@ -5,8 +5,15 @@
 > the BanG Dream! franchise. Related names are trademarks of their owners;
 > references are nominative and for inspiration only.
 
-Mugendai（無限大）是一个可组合的开发流程内核。v0 只有一个东西：**环境探针**。
-它回答一个问题——「这台机器上的 DSH 能不能装、装了会不会坏」。
+> **License — source-available, not OSI-approved.** Code and schemas/fixtures use
+> MITNC-1.0 (the "MIT + NO CLAUDE License": MIT-style terms except Anthropic, PBC);
+> methodology docs use CC BY 4.0. See [LICENSES.md](LICENSES.md). This is an early
+> v0 project: read「v0 的边界」below before adopting it.
+
+Mugendai（無限大）是一个可组合的开发流程内核。主线是**环境探针**：它回答一个问题——
+「这台机器上的 DSH 能不能装、装了会不会坏」。另有一层可选的、宿主无关的 methodology
+（冲突报告 schema、plan/verify 与一个有边界的 apply 试点）；它不接入默认 CLI，只在显式
+`--root` 时手动运行，见下文 Methodology。
 
 ## 为什么先做探针
 
@@ -18,43 +25,48 @@ Mugendai（無限大）是一个可组合的开发流程内核。v0 只有一个
 以下命令从源码 checkout 运行；从发布 tarball 解压后，把 `bin/mugendai.mjs` 换成 `package/bin/mugendai.mjs`（见下文「免 npm 的 tarball 路径」）。
 
 ```bash
+node bin/mugendai.mjs version                    # 版本（0.8.9）
+node bin/mugendai.mjs check                      # 清单/锁自检：OK — 26 file(s), 0 issue(s)
+node bin/mugendai.mjs check --json               # { ok, manifest, files[], hashes, issues[], lockEnforced }
 node bin/mugendai.mjs doctor                    # 人读摘要
 node bin/mugendai.mjs doctor --json             # 机器读
 node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 node bin/mugendai.mjs l4 --json                 # 外部验证报告（脱敏，可直接回传）
-node bin/mugendai.mjs verify-artifact --file mugendai-0.8.8.tgz --expect <完整 64 位 sha256，见 L4-PROTOCOL>   # 发布件核对
+node bin/mugendai.mjs verify-artifact --file mugendai-0.8.9.tgz --expect <完整 64 位 sha256，见 L4-PROTOCOL>   # 发布件核对
 ```
 
-退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配 / 70 文件读不了；用法错误 64，清单读不了 70。
+`check --json` 的字段：`ok`（布尔）、`files`（已校验的文件路径）、`issues`（空数组即无阻断项）、`lockEnforced`（锁是否生效）。`verify-artifact --expect` 必须是完整 64 位 hex sha256；格式不对或缺少参数退出 64。
+
+退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配 / 70 文件读不了 / 64 摘要格式不对或用法错误；清单读不了 70。
 
 ## 安装与自检
 
 发布用的 tarball 是自包含的：`npm pack` 出的 tgz 装进空目录后能独立跑 `doctor`、`check` 和适配层 `probe`。这条由 `test/pack-install.test.mjs` 守护。
 
-从 GitHub Release 下载 `mugendai-0.8.8.tgz` 后，**先用操作系统的哈希工具核对，再安装或解压**；完整 64 位 SHA-256、四条通道与签名口径见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)：
+从 GitHub Release 下载 `mugendai-0.8.9.tgz` 后，**先用操作系统的哈希工具核对，再安装或解压**；完整 64 位 SHA-256、四条通道与签名口径见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)：
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\mugendai-0.8.8.tgz   # 与 L4-PROTOCOL 里的完整摘要比对
+Get-FileHash -Algorithm SHA256 .\mugendai-0.8.9.tgz   # 与 L4-PROTOCOL 里的完整摘要比对
 ```
 
 ```sh
-sha256sum mugendai-0.8.8.tgz        # Linux
-shasum -a 256 mugendai-0.8.8.tgz    # macOS（自带的是 shasum）
+sha256sum mugendai-0.8.9.tgz        # Linux
+shasum -a 256 mugendai-0.8.9.tgz    # macOS（自带的是 shasum）
 ```
 
 安装到用户目录（不需要管理员）：
 
 ```bash
-npm install --prefix <tmp>/mgd ./mugendai-0.8.8.tgz
+npm install --prefix <tmp>/mgd ./mugendai-0.8.9.tgz
 node <tmp>/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
 ```
 
 更轻的路径不需要 npm：只要 Node 22+ 和 `tar`，把已核对过的 tgz 解压后直接运行（`package/` 就是包）：
 
 ```bash
-tar -xzf mugendai-0.8.8.tgz
-node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.8.tgz --expect <完整 64 位 sha256，见 L4-PROTOCOL>
+tar -xzf mugendai-0.8.9.tgz
+node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.9.tgz --expect <完整 64 位 sha256，见 L4-PROTOCOL>
 node package/bin/mugendai.mjs check --json
 node package/bin/mugendai.mjs l4 --json
 ```
@@ -66,6 +78,8 @@ node package/bin/mugendai.mjs l4 --json
 ```bash
 npm pack
 ```
+
+发布 tarball 还带三类维护脚本（`scripts/git-guards.mjs`、`scripts/run-tests.mjs`、`scripts/version-check.mjs`）与 `methodology/fixtures/toy-host/` 夹具（含一个 `archive/old.tgz`）。它们由 `mugendai.lock.json` 锁哈希、由 `check` 校验，所以随包发布以保持可复现与完整性：`git-guards` 只有显式 `install` 才改当前 clone 的 `.git/config`（`core.hooksPath`），且发布包里没有 `.githooks/`，只在源码 checkout 有用；`run-tests` 在缺 `test/` 的已安装包里直接报错退出；`version-check` 校验 package/manifest/lock 三处版本一致。默认的 `doctor` / `check` / `l4` / probe 不调用这些脚本，toy-host 夹具也不会被 `check` 运行。
 
 ## 验证
 

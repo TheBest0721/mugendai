@@ -11,15 +11,15 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROTOCOL_PATH = process.env.MUGENDAI_DOC_PROTOCOL || path.join(ROOT, 'docs', 'L4-PROTOCOL.md');
 const PROTOCOL = readFileSync(PROTOCOL_PATH, 'utf8');
-const SHA = 'b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1';
+const SHA = '4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754';
 
-test('L4-PROTOCOL gives the full v0.8.8 digest and an OS hash pre-check before tar', () => {
+test('L4-PROTOCOL gives the full v0.8.9 digest and an OS hash pre-check before tar', () => {
   assert.ok(PROTOCOL.includes(SHA), 'full 64-hex digest must be printed');
   assert.ok(!PROTOCOL.includes('b58a8765…112f1'), 'truncated digest must not be the only form');
   const native = PROTOCOL.indexOf('Get-FileHash -Algorithm SHA256');
   assert.ok(native > 0, 'PowerShell hash pre-check');
-  assert.ok(PROTOCOL.includes('sha256sum mugendai-0.8.8.tgz'), 'POSIX hash pre-check');
-  const tar = PROTOCOL.indexOf('tar -xzf mugendai-0.8.8.tgz');
+  assert.ok(PROTOCOL.includes('sha256sum mugendai-0.8.9.tgz'), 'POSIX hash pre-check');
+  const tar = PROTOCOL.indexOf('tar -xzf mugendai-0.8.9.tgz');
   assert.ok(tar > 0 && native < tar, 'native hash check appears before tar extraction');
   const confirm = PROTOCOL.indexOf('### Confirm the bytes first');
   assert.ok(confirm > 0 && PROTOCOL.indexOf('Get-FileHash -Algorithm SHA256', confirm + 1) > confirm, 'the confirm section repeats the native check');

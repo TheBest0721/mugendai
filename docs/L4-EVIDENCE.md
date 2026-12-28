@@ -28,9 +28,9 @@ author's sessions. It is a real host: DSH creates it, boots it and writes to it.
 It is still the same author, machine, account and OS, so this run is **L2+
 (clean host)** — not L3 (another machine) and not L4 (an independent operator).
 
-| Date | Environment | Host home | Profiles | Result |
-| --- | --- | --- | --- | --- |
-| 2026-12-13 | win32 x64, Node v24.21.0, 16 CPU | `.dsh-virtual/deep-ptc-preview-4CDhs1/.dsh` | 1 (`virtual`), 18 deps, 19 bundles | `l4` PASS, exit 0 |
+| Date | Environment | Host home | Profiles | Version | Result |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-13 | win32 x64, Node v24.21.0, 16 CPU | `.dsh-virtual/deep-ptc-preview-4CDhs1/.dsh` | 1 (`virtual`), 18 deps, 19 bundles | 0.7.2 | `l4` PASS, exit 0 |
 
 - `doctor`: exit 2, 0 P0, 2 warnings (`session-format` zstd; `dsh-version` unknown).
 - `l4`: package-integrity PASS (22 files, 0 issues), empty-host PASS (exit 2, 0 P0,
@@ -48,4 +48,3 @@ What this run adds: the probe was pointed at a home produced by DSH itself, not
 by `mkdtemp`, and reported no class it was not designed to report. What it does
 not add: an independent operator, non-administrator privileges, another OS, or
 desktop-only surfaces. Those remain L4's job.
-

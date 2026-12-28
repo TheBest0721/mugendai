@@ -13,7 +13,7 @@ const README = readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const NMV = readFileSync(path.join(ROOT, 'docs', 'NEW-MACHINE-VALIDATION.md'), 'utf8');
 const PROTOCOL = readFileSync(path.join(ROOT, 'docs', 'L4-PROTOCOL.md'), 'utf8');
 const ADAPTER = readFileSync(path.join(ROOT, 'adapters', 'dsh', 'README.md'), 'utf8');
-const SHA = 'b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1';
+const SHA = '4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754';
 const ISSUE_URL = 'https://github.com/TheBest0721/mugendai/issues/new?template=l4-report.yml';
 
 test('README quick start verifies the OS digest before unpacking and points to the published digest via L4-PROTOCOL', () => {
@@ -21,7 +21,7 @@ test('README quick start verifies the OS digest before unpacking and points to t
   assert.ok(README.includes('https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md'), 'points at the page with the full digest');
   assert.ok(!README.includes('<sha256>'), 'no unresolved digest placeholder');
   const ps = README.indexOf('Get-FileHash -Algorithm SHA256');
-  const tar = README.indexOf('tar -xzf mugendai-0.8.8.tgz');
+  const tar = README.indexOf('tar -xzf mugendai-0.8.9.tgz');
   assert.ok(ps > 0 && tar > ps, 'PowerShell hash check before tar');
   const sum = README.indexOf('sha256sum');
   assert.ok(sum > 0 && sum < tar, 'POSIX hash check before tar');
@@ -93,5 +93,5 @@ test('b3 follow-ups: no relative docs links in README, POSIX blocks use set -e, 
   assert.match(NMV.slice(b, c), /```sh\nset -e/, '5.1b POSIX block must stop on a failed hash check');
   assert.match(PROTOCOL, /empty ~\/\.mugendai directory stays if it was empty before/, 'second side-effect paragraph qualified');
   assert.ok(!NMV.includes('b1daec7e…d83116'), 'no stale truncated v0.8.7 digest in NMV');
-  assert.ok(NMV.includes(SHA), 'NMV shows the full v0.8.8 digest');
+  assert.ok(NMV.includes(SHA), 'NMV shows the full v0.8.9 digest');
 });

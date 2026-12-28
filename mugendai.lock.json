@@ -2,7 +2,7 @@
   "schema": "mugendai.lock/1",
   "manifestSchema": "mugendai.manifest/1",
   "name": "mugendai",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "hashes": {
     "adapters/dsh/README.md": "bf295e0bbe1260a384ed444f2a27f5c5a2cce2b3491849aa6c2116c823659597",
     "adapters/dsh/adapter.json": "dc753dec1284ddc3d7a1dae7629b490e991df0d8539d6126c81f67895c2427e1",

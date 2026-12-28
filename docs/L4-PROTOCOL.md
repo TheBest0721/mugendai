@@ -22,29 +22,29 @@ channel 2, 3 or 4.
 
 1. **npm registry — not available yet.** This would be the mainstream channel
    for a Node CLI, but the package is still `private: true` and the registry
-   returns HTTP 404 as of 2026-12-25, so `npx -y mugendai@0.8.8 l4` cannot
+   returns HTTP 404 as of 2026-12-25, so `npx -y mugendai@0.8.9 l4` cannot
    work yet. Publishing needs the maintainer's account, `private: true` removed
    from package.json, and a release that has passed CI (docs/RELEASE.md); do
    not publish from a working tree that has not. Until then, skip this channel.
 
 2. **GitHub Release asset** — no npm account, one URL:
 
-       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.8.8/mugendai-0.8.8.tgz
+       npm install -g https://github.com/TheBest0721/mugendai/releases/download/v0.8.9/mugendai-0.8.9.tgz
 
-   v0.8.8 carries the packed tarball as a release asset (sha256
-   b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1).
+   v0.8.9 carries the packed tarball as a release asset (sha256
+   4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754).
    `npm install -g <URL>` fetches and installs in one step; to confirm the bytes
    before installing, download the URL (browser or `curl -L -O`), run the native
-   hash command in "Confirm the bytes first", then `npm install -g ./mugendai-0.8.8.tgz`.
+   hash command in "Confirm the bytes first", then `npm install -g ./mugendai-0.8.9.tgz`.
 
 3. **No npm: Node + tar** — the smallest path on a machine that has Node 22+ and tar.
    First check the downloaded file with the operating system's own hash tool — in
-   PowerShell `Get-FileHash -Algorithm SHA256 .\mugendai-0.8.8.tgz`, on Linux
-   `sha256sum mugendai-0.8.8.tgz` and on macOS `shasum -a 256 mugendai-0.8.8.tgz` — and continue only if it prints
-   `b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1`. Then:
+   PowerShell `Get-FileHash -Algorithm SHA256 .\mugendai-0.8.9.tgz`, on Linux
+   `sha256sum mugendai-0.8.9.tgz` and on macOS `shasum -a 256 mugendai-0.8.9.tgz` — and continue only if it prints
+   `4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754`. Then:
 
-       tar -xzf mugendai-0.8.8.tgz
-       node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.8.tgz --expect b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1
+       tar -xzf mugendai-0.8.9.tgz
+       node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.9.tgz --expect 4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754
        node package/bin/mugendai.mjs l4 --json
 
    There are zero runtime dependencies, so the extracted `package/` directory is
@@ -60,7 +60,7 @@ channel 2, 3 or 4.
    `npm pack`; the recipient then installs the tarball:
 
        [maintainer] npm pack
-       [recipient]  npm install -g ./mugendai-0.8.8.tgz
+       [recipient]  npm install -g ./mugendai-0.8.9.tgz
 
    This is the fallback when neither of the above is available. It costs the
    maintainer the file transfer and gives the user no provenance beyond what
@@ -79,11 +79,11 @@ the empty ~/.mugendai directory stays if it was empty before.
 A global install is not required, and neither is a writable PATH. Install into a
 directory the user owns and run the CLI from there:
 
-    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.8.8.tgz
+    npm install --prefix "$env:LOCALAPPDATA\mgd" .\mugendai-0.8.9.tgz
     node "$env:LOCALAPPDATA\mgd\node_modules\mugendai\bin\mugendai.mjs" l4
 
 On Linux and macOS the same shape works with a prefix under $HOME
-    (`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.8.8.tgz`). This path
+    (`npm install --prefix "$HOME/.local/mgd" ./mugendai-0.8.9.tgz`). This path
 writes only inside that prefix and ~/.mugendai, needs no administrator rights,
 and leaves a system-wide Node installation untouched. It is the path to use when
 the account is not an administrator, and the one CI does not cover: the runners
@@ -141,22 +141,22 @@ the human view derives the counts from their steps.
 ### Confirm the bytes first
 
 The lock inside the package proves internal consistency only: it ships with the
-package and can be regenerated. The v0.8.8 release asset is identified by this
+package and can be regenerated. The v0.8.9 release asset is identified by this
 sha256:
 
-    b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1
+    4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754
 
 Hash the downloaded file with the operating system's own tool before you unpack
 or install it, and continue only if the digest matches:
 
-    PowerShell:   Get-FileHash -Algorithm SHA256 .\mugendai-0.8.8.tgz
-    Linux:        sha256sum mugendai-0.8.8.tgz
-    macOS:        shasum -a 256 mugendai-0.8.8.tgz
+    PowerShell:   Get-FileHash -Algorithm SHA256 .\mugendai-0.8.9.tgz
+    Linux:        sha256sum mugendai-0.8.9.tgz
+    macOS:        shasum -a 256 mugendai-0.8.9.tgz
 
 After the tarball is in place, `verify-artifact` repeats the check against the
 same digest from inside the package:
 
-    mugendai verify-artifact --file mugendai-0.8.8.tgz --expect b58a8765dc84e1d5be4ca674548d0a1a58291251df0a8258d17869b1dc5112f1
+    mugendai verify-artifact --file mugendai-0.8.9.tgz --expect 4f043fc9aa086e46f7fb88672b9cf5a9ea825d42e350a38a11f07d10517d6754
 
 With channel 3 use `node package/bin/mugendai.mjs verify-artifact --file ... --expect ...`.
 
