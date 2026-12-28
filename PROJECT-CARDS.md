@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R5,F108,Q71,T53 -->
+<!-- deep-ptc:project-cards v1 next=R5,F109,Q72,T54 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Mugendai 已实现能力
-<!-- card id=features kind=features rev=31 updated=2026-12-28T05:56:22.675Z -->
+<!-- card id=features kind=features rev=32 updated=2026-12-28T19:59:08.040Z -->
 
 - **F69** 发布物自包含；pack-install 测试覆盖打包→安装→断言全链。
 - **F70** 新克隆可验证（eol=lf、toy-host 夹具入库）。
@@ -46,10 +46,11 @@
 - **F105** redact() 边界加固（v0.8.6 之后 main，v0.8.7 候选未发版）：四轮 SCNet 独立对抗复核（FAIL 4/5/2/2）→ 修非 ASCII/空格/~<>/UNC//server/单反斜杠根/标点前导 POSIX/file URL/URL 内路径（known home、spec、空格 URL 路径、大小写 scheme、smb）/dshVersion；known token 用 NUL 哨兵、URL 回调 scrubPaths→known→scrubPaths；接受 and/or 邻接 over-redaction。test/redaction-boundary.test.mjs 14 tests；双 Node 194 tests/193 pass/1 skip；commits 2800f07→15a1120→ebeb842；CI 51641362980 / 51642490999 / 51643145813 均四 job 绿；最后修复后无独立 verdict（未验证）。
 - **F106** 0.8.7 已发布（2026-12-25）：tag v0.8.7→ece45c5；GitHub Release 496556361 / asset 936494618；mugendai-0.8.7.tgz 60,302 B / 33 entries，sha256 b1daec7e…d83116；redact() 边界在 v0.8.6 之后又经 SCNet/qiniu 多轮独立复核（final4–final11），全部 findings 已修并带先红后绿回归；test/redaction-boundary.test.mjs 33 tests；双 Node 213 tests/212 pass/1 skip；CI 51657190508（run 86，ece45c5）四 job 绿；隔离安装全链 PASS；公开下载回读 verify-artifact exit 0；Release body 与 notes 精确一致；最终 SCNet final11 PASS（8,696 tokens，静态 trace）。
 - **F107** 0.8.8 已发布（2026-12-28）：AGY 6 批复核（b1 冷读→b2 声明审计→b3/b4 delta→b5 终审→b6 must_fix 确认，PASS 0.97，702,532 tokens）。validateReport 改为读 conflict-report.schema.json 子集校验（$ref/enum/type/required/additionalProperties/items/minItems/date-time + Object.hasOwn）；l4 scrub 覆盖 URL/UNC/POSIX/NUL/相邻路径且不吞 / 与 glob；adapter 缺 home 仍尊重 MUGENDAI_DSH_VERSION、session-compressed 带计数；README 去自指摘要，docs 对齐（hash 先于安装、写盘、DSH_HOME、empty-host、issue URL、空宿主样例）；231 tests/230 pass/1 skip 双 Node 绿；三个 pack 同 sha b58a8765…112f1（61,731 B/33 entries）；隔离安装 ok；CI 52234453085（ea00cbb）与 52235099958（5010f02）四 job 绿；tag v0.8.8→5010f02；Release 500417978 / asset 956534747，bodyExactMatch，公开下载 verify exit 0。
+- **F108** 0.8.9 首次使用者路径文档摩擦包（2026-12-29）：README 许可提示移顶部（MITNC-1.0 source-available 非 OSI + CC BY 4.0）+ 定位措辞（探针主线 + 可选 methodology 层）；快速开始加 version/check 与 check --json 字段（ok/files/issues/lockEnforced）+ verify-artifact 退出 64；说明 tarball 随带维护脚本与 toy-host 夹具（lock 哈希、check 校验、默认不调用、git-guards 显式 install 才改 .git/config）；NMV 顶部五分钟 quickstart（OS 哈希 → tar → version/check → l4 → issue 模板 URL）；L4-EVIDENCE L2+ 表加 Version 列（2026-12-13 行为 0.7.2）；test/review-night13.test.mjs 6 条对旧 HEAD 先红 6 fail 后绿；公开 v0.8.8 首次路径隔离实测两条通道（tar 免 npm、npm --prefix）都过；双 Node 237 tests / 236 pass / 1 skip；check 26 files / 0 issue；pack×3 62,446 B / 33 entries sha 4f043fc9…6754；CI 52373205057（da5e617）与 52373509438（22779b0）四 job 绿；tag v0.8.9→22779b0；Release 501398181 / asset 960582859；公开下载回读 verify-artifact exit 0。
 
 
 ## Mugendai 待满足需求
-<!-- card id=requirements kind=requirements rev=27 updated=2026-12-28T11:25:06.979Z -->
+<!-- card id=requirements kind=requirements rev=28 updated=2026-12-28T19:59:08.264Z -->
 
 - **Q51** [done] 虚拟/真实 DSH 侧验证已完成。
 - **Q52** [done] GitHub 公有远端与 CI 已跑绿（v0.6.1：test 22/24 均 success）。
@@ -71,6 +72,7 @@
 - **Q68** v0.8.6 之后的下一阶段：main ebeb842 是 v0.8.7 候选（redact 边界四轮复核修复，未 bump）；若要发 v0.8.7 需最终 delta 复核 + bump/notes/pack×3/双 Node/CI/tag/Release/公开回读；外部证据仍为 0（L4 空、无 v0.8.6 新机 L3 行）；npm registry 仍 404/private（作者拍板）；MITNC 与 ruleset(tags) 待作者；apply 按 AGY 对账暂停；最后修复后无独立 verdict 是未验证项。
 - **Q69** v0.8.7 之后的下一阶段（2026-12-25）：v0.8.7 已发布（tag→ece45c5，Release 496556361，asset 60,302 B sha256 b1daec7e…d83116，213 tests/212 pass/1 skip）；redact() 边界最终独立复核 SCNet final11 PASS。下一步：用公开 v0.8.7 asset 补新机 L3 行；L4 仍需独立外部用户（仍空）；npm 渠道/许可采用/ruleset(tags) 待作者拍板；apply 按 AGY 对账暂停；后续若再改 redact()，需再取独立 verdict。
 - **Q70** v0.8.8 之后（2026-12-28，night12 复核）：L4 仍需独立外部用户；没有 v0.8.8 新机 L3 行；npm 渠道 / MITNC / ruleset(tags) 仍待作者；apply 冻结；后续若改 redact() 需再取独立 verdict。本机是作者主机 MACBOOKPRO（非管理员），WSL 未装发行版、无 Docker/QEMU/VirtualBox/Windows Sandbox/Hyper-V 管理服务、无 E:\DSHworkspace、无网络盘或远程桌面入口，GitHub 0 issue → 本机无法取得新机 L3，不造行。已把 external-pilot 包刷新到 v0.8.8（_analysis/night12-20261228/external-pilot/，未发送）。下一步：作者在另一台新机按 docs/NEW-MACHINE-VALIDATION.md 用公开 v0.8.8 asset 实跑并记 L3；把外测包发给独立用户等 L4 issue。
+- **Q71** v0.8.9 之后的下一阶段（2026-12-29，night13）：v0.8.9 已发布（tag→22779b0，Release 501398181，asset 960582859，62,446 B sha256 4f043fc9…6754，237 tests / 236 pass / 1 skip）；本轮补完首次使用者路径的文档摩擦并做隔离首次路径实测（两条通道都过，但只是作者本机，不是 L3/L4）。下一步：用公开 v0.8.9 asset 由作者在另一台新机按 docs/NEW-MACHINE-VALIDATION.md 补 L3 行；L4 仍需独立外部用户（仍空）；npm 渠道 / MITNC / ruleset(tags) 待作者；apply 继续冻结；后续若改 redact() 需再取独立 verdict。
 
 
 ## Mugendai 项目约定
@@ -83,7 +85,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=52 updated=2026-12-28T05:58:44.711Z -->
+<!-- card id=tasks kind=tasks rev=53 updated=2026-12-28T11:30:03.398Z -->
 
 - **T1** [done] 接着 handoff 继续 Mugendai：做隔离安装验证（用 virtual DSH 装 .tgz/目录，跑 pro — 隔离安装验证完成并修复 5 个缺陷，v0.4.1 已提交打 tag；12 测试、40 项断言在工作树与新克隆各跑一遍全绿。 (12/09)
 - **T2** [done] 最严谨模式持续验证 Mugendai：系统跑边界/负向/跨平台/隐私/负载验证，找缺陷、修复、补回归测试，直到 08:0 — 夜间严谨验证完成：v0.4.2，12 类缺陷修复并全部带回归测试；40 测试在 Node 22/24 与新克隆全绿，40 项安装断言 ×2，400 种子差分模糊零分歧，报告与规格记录已落盘。 (12/09)
@@ -137,3 +139,4 @@
 - **T50** [done] G1 开工快照与去重核对：确认 cwd=D:\Zero\projects\mugendai，读必读文件，存 git/ve (12/25)
 - **T51** [done] 按 handoff 接续 C02：定 v1.7 处理 deep-ptc-wiki skill 绝对路径（同源豁免或禁 s — C02 v1.7 同源豁免轮结束：v1.7 预注册/重建/preflight/smoke PASS；pilot 5 格后 P15-C-k0 11 viol→按协议停（P47 4 格 valid）；σ/N 未做；新根因 R15 外部目录+v1.6 遗留，已写 handoff 交 v1.8；closeout PASS。 (12/27)
 - **T52** [done] 接着 v0.8.7（main fc8ec16）继续推进 Mugendai 主线：清掉 night10 的遗留文档摩擦，并 (12/28)
+- **T53** [done] 从 v0.8.8 发布交接继续：用公开 v0.8.8 Release asset 按 docs/NEW-MACHINE- (12/28)
