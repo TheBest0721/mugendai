@@ -15,7 +15,7 @@ Mugendai（無限大）是一个可组合的开发流程内核。v0 只有一个
 
 ## 快速开始
 
-以下命令从源码 checkout 运行；从发布 tarball 解压后，用下一节的 `package/bin/mugendai.mjs` 形式。
+以下命令从源码 checkout 运行；从发布 tarball 解压后，把 `bin/mugendai.mjs` 换成 `package/bin/mugendai.mjs`（见下文「免 npm 的 tarball 路径」）。
 
 ```bash
 node bin/mugendai.mjs doctor                    # 人读摘要
@@ -23,7 +23,7 @@ node bin/mugendai.mjs doctor --json             # 机器读
 node bin/mugendai.mjs doctor --json --redact    # 脱敏，可外发
 node bin/mugendai.mjs feedback --export         # 反馈样本（不含路径/用户名/内容）
 node bin/mugendai.mjs l4 --json                 # 外部验证报告（脱敏，可直接回传）
-node bin/mugendai.mjs verify-artifact --file mugendai-0.8.7.tgz --expect <sha256>   # 发布件核对
+node bin/mugendai.mjs verify-artifact --file mugendai-0.8.8.tgz --expect <完整 64 位 sha256，见 L4-PROTOCOL>   # 发布件核对
 ```
 
 退出码：doctor 0 通过 / 2 有告警 / 1 有阻断项；check 0 通过 / 1 有阻断项；l4 0 通过 / 3 工具通过但主机有 P0 / 1 有失败步骤；verify-artifact 0 匹配 / 1 不匹配 / 70 文件读不了；用法错误 64，清单读不了 70。
@@ -32,22 +32,40 @@ node bin/mugendai.mjs verify-artifact --file mugendai-0.8.7.tgz --expect <sha256
 
 发布用的 tarball 是自包含的：`npm pack` 出的 tgz 装进空目录后能独立跑 `doctor`、`check` 和适配层 `probe`。这条由 `test/pack-install.test.mjs` 守护。
 
+从 GitHub Release 下载 `mugendai-0.8.8.tgz` 后，**先用操作系统的哈希工具核对，再安装或解压**；完整 64 位 SHA-256、四条通道与签名口径见 [docs/L4-PROTOCOL.md](https://github.com/TheBest0721/mugendai/blob/main/docs/L4-PROTOCOL.md)：
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\mugendai-0.8.8.tgz   # 与 L4-PROTOCOL 里的完整摘要比对
+```
+
+```sh
+sha256sum mugendai-0.8.8.tgz        # Linux
+shasum -a 256 mugendai-0.8.8.tgz    # macOS（自带的是 shasum）
+```
+
+安装到用户目录（不需要管理员）：
+
 ```bash
-npm pack
-npm install --prefix <tmp>/mgd ./mugendai-*.tgz
+npm install --prefix <tmp>/mgd ./mugendai-0.8.8.tgz
 node <tmp>/mgd/node_modules/mugendai/bin/mugendai.mjs check --json   # 退出 0，issues 为空
 ```
 
-更轻的路径不需要 npm：只要 Node 22+ 和 `tar`，从 GitHub Release 下载的 tgz 解压后直接运行（`package/` 就是包）：
+更轻的路径不需要 npm：只要 Node 22+ 和 `tar`，把已核对过的 tgz 解压后直接运行（`package/` 就是包）：
 
 ```bash
-tar -xzf mugendai-0.8.7.tgz
-node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.7.tgz --expect <sha256>
+tar -xzf mugendai-0.8.8.tgz
+node package/bin/mugendai.mjs verify-artifact --file mugendai-0.8.8.tgz --expect <完整 64 位 sha256，见 L4-PROTOCOL>
 node package/bin/mugendai.mjs check --json
 node package/bin/mugendai.mjs l4 --json
 ```
 
-它不安装依赖、不改 PATH、不写 DSH profile；完整的新机步骤与核对 SHA 见 docs/NEW-MACHINE-VALIDATION.md。
+它不安装依赖、不改 PATH、不写 DSH profile；完整的新机步骤与核对 SHA 见 [docs/NEW-MACHINE-VALIDATION.md](https://github.com/TheBest0721/mugendai/blob/main/docs/NEW-MACHINE-VALIDATION.md)。
+
+从源码 checkout 构建同样的 tarball：
+
+```bash
+npm pack
+```
 
 ## 验证
 
@@ -68,10 +86,15 @@ mugendai l4 --json                        # 已全局安装时
 
 ## 它读什么、不读什么
 
-默认命令只读：~/.dsh（profiles / sessions / skills / storages）与自身状态目录。
-不读：.credentials.yaml、任何 key、任何会话正文。
-默认命令不写 profile、不装插件、不发网络请求。唯一 opt-in 写入口是 methodology 的 apply 试点（见下）：它只写显式 `--root` 指定的 host root，要求 `--confirm`，且只处理白名单里的 patch 重复行。
-环境变量：MUGENDAI_DSH_VERSION（覆盖宿主版本）、MUGENDAI_FINGERPRINT_SALT（给指纹加盐，默认空）。
+默认命令不改 DSH 配置：不写 profile、不装插件、不发网络请求。它读 ~/.dsh（profiles / sessions / skills / storages；版本探测还读 dsh-runtimes/*/runtime.json，适配层 probe 另读 cordis.patch.yml 与已安装 bundle 的 package.json）与自身状态目录；不读 .credentials.yaml、任何 key、任何会话正文。
+
+会写磁盘的地方（都可复跑、可删）：
+
+- `doctor` / `l4` 的运行探测：在系统临时目录建一个探针目录（用完即删）；在 `~/.mugendai/.probe` 写一下再删掉，留下 `~/.mugendai` 目录。
+- 显式子命令：`evidence` 追加 `~/.mugendai/evidence/evidence.jsonl`；`doctor --log` 追加 `~/.mugendai/logs/doctor.jsonl`；`check --update-lock` 重写清单旁的 `mugendai.lock.json`。
+- 唯一会改 DSH 配置的 opt-in 写入口是 methodology 的 `apply` 试点（见下）：它只写显式 `--root` 指定的 host root，要求 `--confirm`，且只处理白名单里的 patch 重复行。
+
+环境变量：`DSH_HOME`（DSH home，默认 `~/.dsh`）、`MUGENDAI_DSH_VERSION`（覆盖宿主版本）、`MUGENDAI_FINGERPRINT_SALT`（给指纹加盐，默认空）。
 
 ## v0 的边界
 
@@ -116,4 +139,4 @@ The runner needs the conformance fixture's `expected.json`; this is a methodolog
 
 ## DSH adapter
 
-adapters/dsh is an optional read-only probe. It reads profiles, bundles, file: dependencies, patch row ids, sessions and profile backups; it does not install, write a profile or load JavaScript hooks. Run node adapters/dsh/probe.mjs --home <DSH_HOME> [--patch <file>]. The adapter is disposable: deleting it must not change the methodology conformance result.
+adapters/dsh is an optional read-only probe. It reads profiles, bundles, file: dependencies, patch row ids, sessions and profile backups; it does not install, write a profile or load JavaScript hooks. Run node adapters/dsh/probe.mjs --home <DSH_HOME> [--patch <file>] (add --redact before sharing the report). The adapter is disposable: deleting it must not change the methodology conformance result.

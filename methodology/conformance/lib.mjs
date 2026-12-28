@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -254,50 +255,65 @@ export async function detectConflicts(root, opts = {}) {
   };
 }
 
+const REPORT_SCHEMA = JSON.parse(readFileSync(new URL('../spec/conflict-report.schema.json', import.meta.url), 'utf8'));
+
+// Enforce the report JSON Schema, not just whether a few keys exist. Supports the
+// subset this schema uses ($ref, const, enum, type, required, properties,
+// additionalProperties, items, minItems); a full engine would be a dependency.
+function schemaErrors(value, schema, root, where, errors) {
+  if (schema.$ref) {
+    const name = schema.$ref.startsWith('#/$defs/') ? schema.$ref.slice(8) : null;
+    const target = name && root.$defs ? root.$defs[name] : null;
+    if (target) { schemaErrors(value, target, root, where, errors); return; }
+  }
+  if (Object.hasOwn(schema, 'const') && value !== schema.const) errors.push(where + ' must equal ' + JSON.stringify(schema.const));
+  if (Array.isArray(schema.enum) && !schema.enum.includes(value)) errors.push(where + ' must be one of: ' + schema.enum.join(', '));
+  if (schema.format === 'date-time' && typeof value === 'string'
+    && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value)))) {
+    errors.push(where + ' must be a date-time string');
+  }
+  if (schema.type) {
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    const ok = types.some((t) => (
+      t === 'null' ? value === null
+        : t === 'array' ? Array.isArray(value)
+          : t === 'object' ? !!value && typeof value === 'object' && !Array.isArray(value)
+            : t === 'integer' ? Number.isInteger(value)
+              : t === 'number' ? typeof value === 'number' && Number.isFinite(value)
+                : typeof value === t
+    ));
+    if (!ok) { errors.push(where + ' must be ' + types.join(' or ')); return; }
+  }
+  if (Array.isArray(value)) {
+    if (Number.isInteger(schema.minItems) && value.length < schema.minItems) errors.push(where + ' must have at least ' + schema.minItems + ' item(s)');
+    if (schema.items) for (const [index, item] of value.entries()) schemaErrors(item, schema.items, root, where + '[' + index + ']', errors);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const key of schema.required || []) if (!Object.hasOwn(value, key)) errors.push(where + '.' + key + ' is required');
+    const props = schema.properties || {};
+    for (const [key, sub] of Object.entries(props)) if (Object.hasOwn(value, key)) schemaErrors(value[key], sub, root, where + '.' + key, errors);
+    if (schema.additionalProperties === false) for (const key of Object.keys(value)) if (!Object.hasOwn(props, key)) errors.push(where + '.' + key + ' is not allowed');
+  }
+}
+
 export function validateReport(report) {
-  const errors = [];
   if (!report || typeof report !== 'object' || Array.isArray(report)) return ['report is not an object'];
-  if (report.schema !== 'mugendai.conflict-report/1') errors.push('schema must be mugendai.conflict-report/1');
-  if (!Array.isArray(report.conflicts)) errors.push('conflicts must be an array');
-  if (!Array.isArray(report.evidence)) errors.push('evidence must be an array');
+  const errors = [];
   // Reports can come from outside (a probe another host wrote). The validator
   // describes a malformed shape as errors; it must not throw a TypeError before
   // the caller can report what is wrong.
+  schemaErrors(report, REPORT_SCHEMA, REPORT_SCHEMA, 'report', errors);
+  // A reference must point at an evidence entry, not merely have the right shape.
   const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
   const evidenceList = Array.isArray(report.evidence) ? report.evidence : [];
-  for (const [index, entry] of evidenceList.entries()) {
-    if (!isObject(entry)) errors.push('evidence[' + index + '] must be an object');
-  }
-  const evidenceIds = new Set(evidenceList.filter(isObject).map((e) => e.id));
+  const evidenceIds = new Set(evidenceList.filter((e) => isObject(e) && typeof e.id === 'string').map((e) => e.id));
   const conflictList = Array.isArray(report.conflicts) ? report.conflicts : [];
   for (const [index, conflict] of conflictList.entries()) {
+    if (!isObject(conflict)) continue;
     const where = 'conflicts[' + index + ']';
-    if (!isObject(conflict)) { errors.push(where + ' must be an object'); continue; }
-    for (const key of ['id', 'domain', 'summary', 'detection', 'owner', 'severity', 'mugendaiCapability', 'advantage', 'notClaimed', 'unknowns', 'reversible', 'decision']) {
-      if (!(key in conflict)) errors.push(where + '.' + key + ' is required');
-    }
-    if (conflict.detection) {
-      if (!isObject(conflict.detection)) errors.push(where + '.detection must be an object');
-      else {
-        for (const key of ['command', 'exit', 'stdoutSha256', 'sampledAt', 'repeatable']) {
-          if (!(key in conflict.detection)) errors.push(where + '.detection.' + key + ' is required');
-        }
-      }
-    }
-    if (conflict.mugendaiCapability && !evidenceIds.has(conflict.mugendaiCapability.evidenceRef)) errors.push(where + '.mugendaiCapability.evidenceRef is not in evidence');
-    if (conflict.advantage && !evidenceIds.has(conflict.advantage.evidenceRef)) errors.push(where + '.advantage.evidenceRef is not in evidence');
-    if ('affected' in conflict) {
-      if (!Array.isArray(conflict.affected) || conflict.affected.length === 0) {
-        errors.push(where + '.affected must be a non-empty array');
-      } else {
-        for (const [index, item] of conflict.affected.entries()) {
-          if (!isObject(item) || typeof item.ref !== 'string' || !item.ref) errors.push(where + '.affected[' + index + '].ref is required');
-          if (isObject(item) && 'detail' in item && typeof item.detail !== 'string') errors.push(where + '.affected[' + index + '].detail must be a string');
-        }
-      }
-    }
-    if (!Array.isArray(conflict.notClaimed) || conflict.notClaimed.length === 0) errors.push(where + '.notClaimed must be non-empty');
-    if (!Array.isArray(conflict.unknowns) || conflict.unknowns.length === 0) errors.push(where + '.unknowns must be non-empty');
+    if (isObject(conflict.mugendaiCapability) && !evidenceIds.has(conflict.mugendaiCapability.evidenceRef)) errors.push(where + '.mugendaiCapability.evidenceRef is not in evidence');
+    if (isObject(conflict.advantage) && !evidenceIds.has(conflict.advantage.evidenceRef)) errors.push(where + '.advantage.evidenceRef is not in evidence');
   }
   return errors;
 }

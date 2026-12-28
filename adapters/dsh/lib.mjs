@@ -188,6 +188,9 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
   const overlayLayers = [];
   const hostEvidence = evidenceFor('E-host', 'host', JSON.stringify({ home }), sampledAt);
   evidence.push(hostEvidence);
+  // The env override is the same in the kernel, including when the home is missing.
+  let hostVersion = cleanVersion(process.env.MUGENDAI_DSH_VERSION);
+  let hostVersionSource = hostVersion ? 'env:MUGENDAI_DSH_VERSION' : null;
 
   if (!(await isDirectory(home))) {
     conflicts.push(conflict(
@@ -203,7 +206,7 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       schema: 'mugendai.conflict-report/1',
       generatedAt: sampledAt,
       subject: { name: 'mugendai', version, contract: 'mugendai.contract/1' },
-      host: { version: 'unknown', source: 'profiles/*/node_modules/@deepseek-ai/dsh/package.json' },
+      host: { version: hostVersion || 'unknown', source: hostVersionSource || 'profiles/*/node_modules/@deepseek-ai/dsh{,-app-boot}/package.json; dsh-runtimes/*/runtime.json' },
       conflicts,
       evidence,
     };
@@ -211,9 +214,6 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
 
   const profilesDir = path.join(home, 'profiles');
   const profiles = await listDirs(profilesDir);
-  // Same override the kernel honours, so both tools tell the same story.
-  let hostVersion = cleanVersion(process.env.MUGENDAI_DSH_VERSION);
-  let hostVersionSource = hostVersion ? 'env:MUGENDAI_DSH_VERSION' : null;
 
   for (const profile of profiles) {
     const profileDir = path.join(profilesDir, profile);
@@ -506,8 +506,8 @@ export async function detectDshConflicts(home = process.env.DSH_HOME || path.joi
       conflicts.push(conflict(
         'session-compressed', 'session',
         sessionScan.truncated
-          ? 'Session scan reached its file cap; zstd-compressed sessions were observed, but the count is a lower bound'
-          : 'Session files are zstd-compressed',
+          ? 'Session scan reached its file cap; ' + compressed.length + ' zstd-compressed sessions observed (a lower bound)'
+          : 'Session files are zstd-compressed: ' + compressed.length + ' observed',
         { kind: 'host', ref: 'sessions' }, 'info',
         { claim: 'Counts compressed sessions without reading them, and marks a capped scan', status: 'verified', evidenceRef: sessionEvidence.id },
         { text: 'Compressed sessions are reported, not parsed', scope: 'read-only probe', evidenceRef: sessionEvidence.id, comparable: false },

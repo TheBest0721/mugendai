@@ -7,7 +7,9 @@ This adapter maps the DSH host layout to the host-agnostic methodology. It does 
 ## What it reads
 
 - profiles/*/package.json: bundles, dependencies and file: / link: specs.
-- profiles/*/node_modules/@deepseek-ai/dsh/package.json: host version, if present.
+- profiles/*/node_modules/@deepseek-ai/{dsh,dsh-app-boot}/package.json: host version, if present.
+- dsh-runtimes/*/runtime.json: host version fallback (`desktopVersion`, else `version`).
+- profiles/*/node_modules/<bundle>/package.json: `dsh.bundle.patch` targets checked for existence.
 - profiles/*/cordis.patch.yml and the home cordis.patch.yml: row ids, hashed.
 - --patch <file> overlays named on the command line (repeatable): row ids, hashed.
 - sessions/**: presence of .jsonl.zstd session files; the walk is ordered and capped at 20,000 files.
@@ -24,7 +26,7 @@ This adapter maps the DSH host layout to the host-agnostic methodology. It does 
 
     node adapters/dsh/probe.mjs --home <DSH_HOME> [--patch <file> ...]
 
-Without --home it uses DSH_HOME, then the user home .dsh. The output is a mugendai.conflict-report/1 document.
+Without --home it uses DSH_HOME, then the user home .dsh. MUGENDAI_DSH_VERSION overrides the host-version sources, with the same precedence as doctor. The output is a mugendai.conflict-report/1 document.
 
 A --patch overlay belongs to one dsh invocation, so the probe cannot discover it afterwards: pass the same files you pass to dsh, in the same order. Row ids are compared across layers (profile patch, home patch, then each overlay); a later layer replaces a row from an earlier one. The comparison is per profile: two different profiles declaring the same row id are not layers of one stack and are not reported as a replacement.
 
@@ -51,7 +53,7 @@ Conflicts are grouped per (id, profile): a profile with thirty broken dependenci
 | patch row id declared twice in one layer (profile, home or --patch) | patch-duplicate-row |
 | a row id declared by more than one patch layer (later one wins) | patch-row-replaced |
 | an installed bundle declares a missing patch file | bundle-patch-missing |
-| same bundle name in two profiles | bundle-duplicate |
+| same bundle name listed more than once in one profile | bundle-duplicate |
 | file: / link: target missing | file-dep-missing |
 | file: target under archive/ or Gravestone/ | file-dep-archive |
 | .jsonl.zstd sessions present | session-compressed |

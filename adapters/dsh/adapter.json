@@ -25,8 +25,30 @@
     {
       "id": "host-version",
       "kind": "json",
-      "path": "profiles/*/node_modules/@deepseek-ai/dsh/package.json",
+      "path": "profiles/*/node_modules/@deepseek-ai/{dsh,dsh-app-boot}/package.json",
       "select": "version"
+    },
+    {
+      "id": "host-version-runtime",
+      "kind": "json",
+      "path": "dsh-runtimes/*/runtime.json",
+      "select": "desktopVersion|version"
+    },
+    {
+      "id": "patches",
+      "kind": "files",
+      "path": "cordis.patch.yml"
+    },
+    {
+      "id": "profile-patches",
+      "kind": "files",
+      "path": "profiles/*/cordis.patch.yml"
+    },
+    {
+      "id": "bundle-manifests",
+      "kind": "json",
+      "path": "profiles/*/node_modules/{*,@*/*}/package.json",
+      "select": "dsh.bundle.patch"
     },
     {
       "id": "sessions",

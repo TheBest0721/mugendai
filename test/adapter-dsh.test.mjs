@@ -131,7 +131,7 @@ test('adapter caps the session walk and marks the observed count as a lower boun
 
     const full = await detectDshConflicts(home, { sampledAt: '2026-12-09T00:00:00.000Z', sessionFileLimit: 4 });
     assert.equal(full.conflicts.some((conflict) => conflict.id === 'session-scan-truncated'), false);
-    assert.equal(full.conflicts.find((conflict) => conflict.id === 'session-compressed').summary, 'Session files are zstd-compressed');
+    assert.equal(full.conflicts.find((conflict) => conflict.id === 'session-compressed').summary, 'Session files are zstd-compressed: 4 observed');
   } finally {
     await rm(home, { recursive: true, force: true });
   }
